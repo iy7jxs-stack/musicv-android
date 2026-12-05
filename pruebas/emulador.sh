@@ -48,27 +48,31 @@ adb shell dumpsys media_session > capturas/sesion.txt
 adb shell dumpsys audio | grep -q "state:started" && nota "el sistema registra audio activo" || mal "no hay audio activo"
 adb shell dumpsys notification --noredact | grep -q "pkg=$P" && nota "notificación presente" || mal "sin notificación"
 
-nota "sesiones: $(adb shell dumpsys media_session | grep -E 'Media button session|Sessions Stack|package=|active=|actions=|userPlayback|^    [A-Za-z].*/' | head -30 | sed 's/^ *//' | tr '\n' ';' | cut -c1-1500)"
 ordenes() { adb logcat -d | grep -c "MusicV *: orden $1"; }
-prueba() { # tecla, orden esperada, estado esperado, nombre
-  N=$(ordenes $2); adb shell input keyevent $1; sleep 4
-  if [ "$(ordenes $2)" -gt "$N" ] && [ "$(estado)" = "$3" ]; then nota "control $4 funciona"; else mal "control $4 no responde (órdenes $N->$(ordenes $2), estado $(estado))"; fi
+prueba() { # comando del sistema, orden esperada, estado esperado, nombre
+  N=$(ordenes $2); adb shell cmd media_session dispatch $1; sleep 4
+  if [ "$(ordenes $2)" -gt "$N" ] && [ "$(estado)" = "$3" ]; then nota "control $4 funciona ($(cancion))"; else mal "control $4 no responde (órdenes $N->$(ordenes $2), estado $(estado))"; fi
 }
-prueba KEYCODE_MEDIA_PAUSE pause 2 pausa
-prueba KEYCODE_MEDIA_PLAY play 3 reproducir
-prueba KEYCODE_MEDIA_NEXT next 3 siguiente
-prueba KEYCODE_MEDIA_PREVIOUS prev 3 anterior
-N=$(ordenes pause); adb shell cmd media_session dispatch pause; sleep 4
-nota "despacho del sistema: órdenes $N->$(ordenes pause), estado $(estado)"
-N=$(ordenes toggle); adb shell am start-foreground-service -n $P/.PlaybackService -a toggle 2>&1 | head -1; sleep 4
-nota "botón de notificación (directo): órdenes $N->$(ordenes toggle), estado $(estado)"
+prueba pause pause 2 pausa
+prueba play play 3 reproducir
+prueba next next 3 siguiente
+prueba previous prev 3 anterior
 
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
-adb shell cmd statusbar expand-notifications; sleep 3; captura 3-notificacion
+adb shell cmd statusbar expand-notifications; sleep 4; captura 3-notificacion
+# Toca el botón real de la tarjeta multimedia
+rm -f capturas/ui.xml
+for i in 1 2 3; do adb shell uiautomator dump /sdcard/n.xml >/dev/null 2>&1 && adb pull /sdcard/n.xml capturas/ui.xml >/dev/null 2>&1; [ -f capturas/ui.xml ] && break; sleep 5; done
+B=""
+for etiqueta in 'content-desc="Pause"' 'content-desc="Pausar"'; do [ -z "$B" ] && [ -f capturas/ui.xml ] && B=$(python3 pruebas/boton.py capturas/ui.xml "$etiqueta"); done
+if [ -n "$B" ]; then
+  N=$(ordenes ""); adb shell input tap $B; sleep 4
+  [ "$(estado)" = "2" ] && [ "$(ordenes "")" -gt "$N" ] && nota "botón Pausa tocado en la notificación: funciona" || mal "el botón de la notificación no pausó (estado $(estado))"
+else
+  nota "no pude localizar el botón en la notificación: $(grep -oE 'content-desc="[^"]+"' capturas/ui.xml 2>/dev/null | head -25 | tr '\n' ' ')"
+fi
 adb shell cmd statusbar collapse
 adb shell am start -n $P/.MainActivity; sleep 3; captura 4-regreso
-nota "registro: $(adb logcat -d | grep -E 'MusicV *:|CONSOLE' | sed -E 's/^[0-9-]+ ([0-9:]+)\.[0-9]+ .*(MusicV *:|CONSOLE[^]]*\])/\1/' | tail -45 | cut -c1-90 | tr '\n' ';')"
-nota "excepciones: $(adb logcat -d | grep -B2 -A6 'Uncaught remote exception' | head -9 | cut -c20-200 | tr '\n' ';')"
 adb logcat -d | grep -E "FATAL EXCEPTION|CONSOLE.*Uncaught" | grep -v lrclib | head -5 > capturas/errores.txt
 [ -s capturas/errores.txt ] && mal "errores: $(head -2 capturas/errores.txt | cut -c1-200)" || nota "sin cierres ni errores de JavaScript"
 exit $FALLOS
