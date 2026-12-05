@@ -48,12 +48,20 @@ adb shell dumpsys media_session > capturas/sesion.txt
 adb shell dumpsys audio | grep -q "state:started" && nota "el sistema registra audio activo" || mal "no hay audio activo"
 adb shell dumpsys notification --noredact | grep -q "pkg=$P" && nota "notificación presente" || mal "sin notificación"
 
-adb shell input keyevent KEYCODE_MEDIA_PAUSE; sleep 3
-[ "$(estado)" = "2" ] && nota "control de pausa funciona" || mal "pausa no responde (estado $(estado))"
-adb shell input keyevent KEYCODE_MEDIA_PLAY; sleep 3
-[ "$(estado)" = "3" ] && nota "control de reproducir funciona" || mal "play no responde (estado $(estado))"
-T1=$(cancion); adb shell input keyevent KEYCODE_MEDIA_NEXT; sleep 5; T2=$(cancion)
-[ "$T1" != "$T2" ] && nota "siguiente funciona: $T1 -> $T2" || mal "siguiente no cambia ($T1)"
+nota "sesiones: $(adb shell dumpsys media_session | grep -E 'Media button session|Sessions Stack|package=|active=|actions=|userPlayback|^    [A-Za-z].*/' | head -30 | sed 's/^ *//' | tr '\n' ';' | cut -c1-1500)"
+ordenes() { adb logcat -d | grep -c "MusicV *: orden $1"; }
+prueba() { # tecla, orden esperada, estado esperado, nombre
+  N=$(ordenes $2); adb shell input keyevent $1; sleep 4
+  if [ "$(ordenes $2)" -gt "$N" ] && [ "$(estado)" = "$3" ]; then nota "control $4 funciona"; else mal "control $4 no responde (órdenes $N->$(ordenes $2), estado $(estado))"; fi
+}
+prueba KEYCODE_MEDIA_PAUSE pause 2 pausa
+prueba KEYCODE_MEDIA_PLAY play 3 reproducir
+prueba KEYCODE_MEDIA_NEXT next 3 siguiente
+prueba KEYCODE_MEDIA_PREVIOUS prev 3 anterior
+N=$(ordenes pause); adb shell cmd media_session dispatch pause; sleep 4
+nota "despacho del sistema: órdenes $N->$(ordenes pause), estado $(estado)"
+N=$(ordenes toggle); adb shell am start-foreground-service -n $P/.PlaybackService -a toggle 2>&1 | head -1; sleep 4
+nota "botón de notificación (directo): órdenes $N->$(ordenes toggle), estado $(estado)"
 
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
 adb shell cmd statusbar expand-notifications; sleep 3; captura 3-notificacion
