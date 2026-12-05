@@ -1,13 +1,26 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.musicv.app'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId 'com.musicv.app'
         minSdk 26
-        targetSdk 34
-        versionCode 2
-        versionName '0.5.0'
+        targetSdk 36
+        versionCode 3
+        versionName '0.6.0'
+    }
+    // La llave de Google Play nunca va en el repositorio: llega por los secretos de GitHub
+    def keystore = System.getenv('MUSICV_KEYSTORE')
+    if (keystore) {
+        signingConfigs {
+            play {
+                storeFile file(keystore)
+                storePassword System.getenv('MUSICV_STORE_PASSWORD')
+                keyAlias System.getenv('MUSICV_KEY_ALIAS')
+                keyPassword System.getenv('MUSICV_STORE_PASSWORD')
+            }
+        }
+        buildTypes { release { signingConfig signingConfigs.play } }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

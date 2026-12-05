@@ -212,7 +212,7 @@
   }
   const dj = () => MV.dj(open);
   const info = () => open('Información', el('div', { className: 'row' }, el('img', { src: 'assets/logo.svg', width: 72, height: 72, alt: 'Logotipo MusicV' }), el('h2', { textContent: 'MusicV' })),
-    note('Versión 0.5.0 · Android.'), note('Audio, portadas y videos de demostración generados para este proyecto. Iconos propios.'));
+    note('Versión 0.6.0 · Android.'), note('Audio, portadas y videos de demostración generados para este proyecto. Iconos propios.'));
   const quit = () => open('Cerrar', note('¿Cerrar MusicV?'), el('div', { className: 'row' }, btn('Cerrar la aplicación', () => {
     MV.engine.audio.pause(); if (window.AndroidBridge) return AndroidBridge.exit(); window.close(); setTimeout(() => open('Cerrar', note('La música se detuvo. El navegador no permite cerrar esta pestaña desde la página: ciérrala con Ctrl + W.')), 300);
   }), btn('Cancelar', close)), note('Para cerrar sesión entra en Perfil.'));

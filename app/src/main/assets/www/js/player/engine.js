@@ -11,7 +11,7 @@
 
   function graph() {
     if (ctx) { ctx.resume(); return; }
-    ctx = new AudioContext();
+    ctx = new AudioContext({ latencyHint: 'playback' });
     master = ctx.createGain();
     filters = BANDS.map((hz, i) => { const f = ctx.createBiquadFilter(); f.type = i === 0 ? 'lowshelf' : i === 4 ? 'highshelf' : 'peaking'; f.frequency.value = hz; f.Q.value = 1; f.gain.value = st.eq[i]; return f; });
     analyser = ctx.createAnalyser(); analyser.fftSize = 256;

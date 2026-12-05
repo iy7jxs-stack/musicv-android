@@ -147,7 +147,16 @@
     const len = Math.min(buf.length, SR * 720), x = new Float32Array(len), ch = buf.numberOfChannels;
     for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) x[i] += d[i] / ch; }
     await new Promise(r => setTimeout(r));
-    return analyzeSamples(x, SR);
+    return inWorker(x).catch(() => analyzeSamples(x, SR));
+  }
+  /* El análisis del DJ va en un hilo aparte para no frenar la pantalla ni las mezclas */
+  function inWorker(x) {
+    return new Promise((ok, fail) => {
+      const w = new Worker('js/core/analysis.worker.js'), end = fn => v => { w.terminate(); fn(v); };
+      w.onmessage = e => end(ok)(e.data);
+      w.onerror = end(fail);
+      w.postMessage({ x, sr: SR });
+    });
   }
   MV.analysis = { analyze, analyzeSamples, plan, keyCompat, keyName, detectKey };
   if (typeof module !== 'undefined') module.exports = MV.analysis;

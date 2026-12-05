@@ -64,7 +64,11 @@
     <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Progreso">
   </div>
   <span id="times"><span id="tCur">0:00</span> / <span id="tDur">0:00</span></span>
-  <div id="seekRow"><span id="sCur">0:00</span><input type="range" id="seek2" min="0" max="1000" value="0" aria-label="Progreso"><span id="sDur">0:00</span></div>
+  <div id="npClock"><span id="npDate"></span><b id="npTime"></b></div>
+    <div id="npCard" class="glass"></div>
+    <div id="npTimes"><span id="npElapsed">0:00</span><span id="npLeft">-0:00</span></div>
+    <input id="npVol" type="range" min="0" max="100" aria-label="Volumen">
+    <div id="seekRow"><span id="sCur">0:00</span><input type="range" id="seek2" min="0" max="1000" value="0" aria-label="Progreso"><span id="sDur">0:00</span></div>
   <div class="g gR">
     <button id="lyr" title="Letra" data-icon="bubble"></button>
     <button data-act="eq" id="eqBtn" title="Ecualizador" data-icon="sliders"></button>

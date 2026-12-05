@@ -9,7 +9,8 @@
         android:label="MusicV"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/App"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"

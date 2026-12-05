@@ -13,10 +13,28 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
       - run: gradle assembleDebug --no-daemon
       - run: cp app/build/outputs/apk/debug/app-debug.apk MusicV.apk
       - uses: actions/upload-artifact@v4
         with:
           name: MusicV-APK
           path: MusicV.apk
+      # Paquete para Google Play: solo se genera cuando exista la llave en los secretos
+      - name: Paquete firmado para Google Play
+        id: play
+        env:
+          KEY_B64: ${{ secrets.MUSICV_KEYSTORE_BASE64 }}
+          MUSICV_STORE_PASSWORD: ${{ secrets.MUSICV_STORE_PASSWORD }}
+          MUSICV_KEY_ALIAS: ${{ secrets.MUSICV_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEY_B64" ]; then echo "Sin llave: no se genera el AAB"; exit 0; fi
+          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/play.jks"
+          MUSICV_KEYSTORE="$RUNNER_TEMP/play.jks" gradle bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab MusicV.aab
+          echo "built=true" >> "$GITHUB_OUTPUT"
+      - if: steps.play.outputs.built == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MusicV-AAB
+          path: MusicV.aab

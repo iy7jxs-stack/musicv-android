@@ -9,6 +9,10 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
+import android.graphics.BitmapFactory;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -20,6 +24,7 @@ import android.webkit.WebViewClient;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 
 /** Ventana de MusicV. La interfaz va dentro del APK; internet solo se usa para buscar letras. */
 public class MainActivity extends Activity {
@@ -27,13 +32,36 @@ public class MainActivity extends Activity {
     private static final int PICK = 1;
     private WebView web;
     private ValueCallback<Uri[]> pending;
+    private static WeakReference<MainActivity> current = new WeakReference<>(null);
+
+    /** Órdenes de la notificación, la pantalla bloqueada y los audífonos. */
+    static void control(String command, double value) {
+        MainActivity a = current.get();
+        if (a == null) return;
+        a.runOnUiThread(() -> a.web.evaluateJavascript("MV.mobile.control('" + command + "'," + value + ")", null));
+    }
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
-        setContentView(web);
+        // Mientras suena música en segundo plano, Android no debe descartar la interfaz
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        root.addView(web);
+        if (Build.VERSION.SDK_INT >= 30) {
+            // Deja libres la barra de estado, la cámara, la barra de gestos y el teclado
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets safe = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        setContentView(root);
+        current = new WeakReference<>(this);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -144,14 +172,15 @@ public class MainActivity extends Activity {
 
     private class Bridge {
         @JavascriptInterface
-        public void playbackStarted() {
-            runOnUiThread(() -> {
-                try {
-                    startForegroundService(new Intent(MainActivity.this, PlaybackService.class));
-                } catch (RuntimeException ignored) {
-                    // Android no permite iniciarlo desde segundo plano; la música sigue mientras la app viva.
-                }
-            });
+        public void update(String title, String artist, boolean playing, double position, double duration) {
+            runOnUiThread(() -> PlaybackService.update(MainActivity.this, title, artist, playing,
+                    (long) (position * 1000), (long) (duration * 1000)));
+        }
+
+        @JavascriptInterface
+        public void artwork(String base64) {
+            byte[] data = Base64.decode(base64, Base64.DEFAULT);
+            runOnUiThread(() -> PlaybackService.artwork(BitmapFactory.decodeByteArray(data, 0, data.length)));
         }
 
         @JavascriptInterface

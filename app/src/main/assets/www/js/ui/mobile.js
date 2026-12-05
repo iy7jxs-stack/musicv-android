@@ -17,7 +17,49 @@
         el('button', { type: 'button', title: c, style: `background:${c}`, onclick: e => { e.preventDefault(); input.value = c; input.dispatchEvent(new Event('input')); } }))));
     });
   }
+  /* Datos de la canción para la notificación y la pantalla bloqueada */
+  let sentId = null, sentArt = null, last = { playing: null, dur: 0, time: 0, at: 0 }, started = false;
+  function artwork(src, done) {
+    const img = new Image();
+    img.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 384; const k = Math.max(384 / img.width, 384 / img.height);
+      c.getContext('2d').drawImage(img, (384 - img.width * k) / 2, (384 - img.height * k) / 2, img.width * k, img.height * k); done(c.toDataURL('image/jpeg', .85).split(',')[1]); } catch { done(''); } };
+    img.onerror = () => done('');
+    img.src = src;
+  }
+  function report() {
+    const t = MV.store.current();
+    if (!window.AndroidBridge || !t) return;
+    started = started || st.playing;
+    if (!started) return;
+    const expected = last.time + (last.playing ? (Date.now() - last.at) / 1000 : 0);
+    const changed = t.id !== sentId || st.playing !== last.playing || st.duration !== last.dur || Math.abs(st.time - expected) > 1.5;
+    if (!changed) return;
+    last = { playing: st.playing, dur: st.duration, time: st.time, at: Date.now() };
+    sentId = t.id;
+    AndroidBridge.update(t.title, t.artist, st.playing, st.time || 0, st.duration || 0);
+    if (sentArt !== t.id) { sentArt = t.id; artwork(t.cover, data => st.currentId === t.id && AndroidBridge.artwork(data)); }
+  }
+  function nowPlaying() {
+    const now = new Date();
+    $('#npDate').textContent = now.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('#npTime').textContent = now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0');
+  }
+  function progress() {
+    $('#npElapsed').textContent = MV.time(st.time);
+    $('#npLeft').textContent = '-' + MV.time(Math.max(0, st.duration - st.time));
+    const v = $('#npVol'); v.value = st.muted ? 0 : st.volume; v.style.setProperty('--p', v.value + '%');
+  }
   MV.mobile = {
+    /* Órdenes que llegan desde la notificación, la pantalla bloqueada o los audífonos */
+    control(cmd, value) {
+      const E = MV.engine;
+      if (cmd === 'play' && !st.playing) E.play();
+      if (cmd === 'pause' && st.playing) E.toggle();
+      if (cmd === 'toggle') E.toggle();
+      if (cmd === 'next') E.next();
+      if (cmd === 'prev') E.prev();
+      if (cmd === 'seek') { E.seek(value); last.at = 0; last.time = -99; }
+    },
     /* Devuelve true si había algo que cerrar */
     back() {
       if (document.body.classList.contains('side')) { document.body.classList.remove('side'); return true; }
@@ -41,8 +83,15 @@
         n.addEventListener('touchstart', e => x = e.touches[0].clientX, { passive: true });
         n.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - x; if (Math.abs(d) > 50) d < 0 ? MV.engine.next() : MV.engine.prev(); });
       }
-      let started = false;
-      MV.store.on(s => { if (s.playing && !started && window.AndroidBridge) { started = true; AndroidBridge.playbackStarted(); } });
+      MV.store.on(() => { if (!document.hidden) progress(); report(); });
+      $('#npVol').oninput = e => MV.engine.volume(+e.target.value, false);
+      nowPlaying(); setInterval(nowPlaying, 5000);
+      /* Con la app en segundo plano solo sigue el audio: el video de fondo se detiene */
+      document.addEventListener('visibilitychange', () => {
+        const v = $('#bgVideo');
+        if (document.hidden) v.pause();
+        else { if (v.classList.contains('on') && st.playing) v.play().catch(() => {}); nowPlaying(); progress(); }
+      });
     }
   };
 })();

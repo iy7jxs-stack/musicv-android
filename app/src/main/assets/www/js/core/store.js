@@ -12,7 +12,7 @@
     on: fn => subs.push(fn),
     set(patch) {
       Object.assign(state, patch);
-      try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.keys(defaults).map(k => [k, state[k]])))); } catch {}
+      if (Object.keys(patch).some(k => k in defaults)) try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.keys(defaults).map(k => [k, state[k]])))); } catch {}
       subs.forEach(fn => fn(state, patch));
     },
     track: id => state.tracks.find(t => t.id === id),

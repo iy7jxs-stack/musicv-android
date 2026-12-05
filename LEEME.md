@@ -1,4 +1,4 @@
-# MusicV para Android · 0.5.0
+# MusicV para Android · 0.6.0
 
 ## Cómo obtener el APK (sin instalar programas)
 1. Crea una cuenta gratis en https://github.com
@@ -22,12 +22,12 @@ nueva construida así, desinstala antes la anterior (se borran los datos de la a
 Abrir esta carpeta con Android Studio y usar Build > Build APK(s).
 
 ## Qué incluye
-Basada en tu MusicV PC 0.4.2: menú lateral, 6 apariencias, letra continua, DJ Music Mix (con IA),
-temporizador, Mi música, registro local. Navegación inferior: Inicio, Buscar, Biblioteca, Perfil.
+MusicV PC 0.4.2 adaptada: menú lateral, 6 apariencias, letra continua, DJ Music Mix, temporizador,
+Mi música y registro local. Reproductor a pantalla completa con fecha, hora y tarjeta de vidrio.
+Música en segundo plano con controles en la notificación, pantalla bloqueada y audífonos.
 
 ## Internet
-Solo para buscar letras en LRCLIB (envía título y artista de la canción) y abrir enlaces externos.
+Solo para buscar letras en LRCLIB (envía título, artista, álbum y duración) y abrir enlaces externos.
 
 ## Falta
-Controles en la notificación y pantalla bloqueada, cuentas en internet, planes FREE/PLUS,
-música en línea, firma para Google Play.
+Cuentas en internet, planes FREE/PLUS, música en línea. Para Google Play ver PLAY_STORE.md.
