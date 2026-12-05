@@ -1,0 +1,48 @@
+/* Navegación propia del celular: pestañas, mini-reproductor, gestos y botón Atrás. */
+(() => {
+  const { $, el } = MV, st = MV.store.state;
+  const full = on => document.body.classList.toggle('npFull', on);
+  const mark = tab => document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  function go(tab) {
+    full(false); MV.lyrics.close(); MV.panels.close(); document.body.classList.remove('side'); mark(tab);
+    if (tab === 'search') $('#quick [data-act=search]').click();
+    if (tab === 'library') MV.panels.library();
+    if (tab === 'profile') MV.panels.account();
+  }
+  /* El selector de color del sistema no existe dentro de la app: se ofrecen muestras */
+  function swatches() {
+    $('#sheet').querySelectorAll('input[type=color]:not([hidden])').forEach(input => {
+      input.hidden = true;
+      input.after(el('span', { className: 'swatches' }, ['#ff7a59', '#ff9f43', '#e0405c', '#4aa3ff', '#3fcf8e', '#b98cff', '#C0C0C0'].map(c =>
+        el('button', { type: 'button', title: c, style: `background:${c}`, onclick: e => { e.preventDefault(); input.value = c; input.dispatchEvent(new Event('input')); } }))));
+    });
+  }
+  MV.mobile = {
+    /* Devuelve true si había algo que cerrar */
+    back() {
+      if (document.body.classList.contains('side')) { document.body.classList.remove('side'); return true; }
+      for (const q of ['#pop', '#srcPop', '#volPop']) if (!$(q).hidden) { $(q).hidden = true; return true; }
+      if (!$('#overlay').hidden) { MV.panels.close(); mark('home'); return true; }
+      if (MV.lyrics.on) { MV.lyrics.close(); return true; }
+      if (document.body.classList.contains('npFull')) { full(false); return true; }
+      return false;
+    },
+    init() {
+      document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
+      $('#meta').addEventListener('click', e => { if (!e.target.matches('input')) full(true); });
+      $('#thumb').onclick = () => full(true);
+      $('#npClose').onclick = () => full(false);
+      MV.icon($('#sideTab'), 'dots');
+      new MutationObserver(() => { if ($('#overlay').hidden) mark('home'); }).observe($('#overlay'), { attributes: true });
+      new MutationObserver(swatches).observe($('#sheet'), { childList: true, subtree: true });
+      let x = null;
+      for (const q of ['#carousel', '#bigCard', '#ringCover']) {
+        const n = $(q);
+        n.addEventListener('touchstart', e => x = e.touches[0].clientX, { passive: true });
+        n.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - x; if (Math.abs(d) > 50) d < 0 ? MV.engine.next() : MV.engine.prev(); });
+      }
+      let started = false;
+      MV.store.on(s => { if (s.playing && !started && window.AndroidBridge) { started = true; AndroidBridge.playbackStarted(); } });
+    }
+  };
+})();

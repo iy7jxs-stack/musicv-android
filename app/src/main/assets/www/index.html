@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>MusicV</title>
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/panels.css">
+<link rel="stylesheet" href="css/mobile.css">
+</head>
+<body data-skin="main">
+<div id="bg">
+  <div id="bgCover"></div>
+  <video id="bgVideo" muted loop playsinline autoplay></video>
+  <div id="ambient"></div>
+  <div id="shade"></div>
+  <div id="edge"></div>
+</div>
+
+<header>
+  <div id="brand">Music</div>
+  <div id="date"></div>
+  <div id="clock"></div>
+  <div id="status" aria-label="Estado"><span id="stBatt" hidden><i class="batt"><b></b></i><span></span></span><span id="stClock"></span></div>
+  <button id="sideTab" title="Menú lateral" data-icon="down"></button>
+  <aside id="side" class="glass" aria-label="Menú lateral"></aside>
+  <div id="srcPop" class="glass" hidden></div>
+</header>
+
+<aside id="queue">
+  <div class="qhead">
+    <button id="qPlay" title="Reproducir la lista"></button>
+    <div><span>Continue Playing <button id="qToggle" title="Contraer o desplegar" data-icon="chev"></button></span><div class="qsub">Up next on MusicV</div></div>
+    <button id="qRefresh" class="qtool" title="Mezclar la lista" data-icon="refresh"></button>
+    <button id="qSearch" class="qtool" title="Buscar" data-icon="search"></button>
+  </div>
+  <ul id="qList"></ul>
+</aside>
+
+<main id="carousel" aria-label="Carrusel de portadas"></main>
+<div id="dots"></div>
+<div id="quick">
+  <button class="glass round" data-act="search" title="Buscar" data-icon="search"></button>
+  <button class="glass round" data-act="explore" title="Explorar" data-icon="target"></button>
+  <button class="glass round" id="shuffle" title="Aleatorio" data-icon="shuffle"></button>
+</div>
+
+<footer id="player" class="glass">
+  <div class="g gL">
+    <div id="activity" title="Actividad de reproducción: elegir fuente de música"><i></i></div>
+    <button id="repeat" title="Repetir" data-icon="repeat"></button>
+    <button id="fav" title="Favorito" data-icon="heart"></button>
+    <button id="more" title="Opciones" data-icon="dots"></button>
+  </div>
+  <div class="g gC">
+    <button id="prev" title="Anterior" data-icon="prev"></button>
+    <button id="play" title="Reproducir o pausar" data-icon="play"></button>
+    <button id="next" title="Siguiente" data-icon="next"></button>
+  </div>
+  <button id="thumb" title="Información de la canción"><img alt=""></button>
+  <div id="meta">
+    <div id="title"></div><div id="artist"></div>
+    <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Progreso">
+  </div>
+  <span id="times"><span id="tCur">0:00</span> / <span id="tDur">0:00</span></span>
+  <div id="seekRow"><span id="sCur">0:00</span><input type="range" id="seek2" min="0" max="1000" value="0" aria-label="Progreso"><span id="sDur">0:00</span></div>
+  <div class="g gR">
+    <button id="lyr" title="Letra" data-icon="bubble"></button>
+    <button data-act="eq" id="eqBtn" title="Ecualizador" data-icon="sliders"></button>
+    <button id="sleepBtn" title="Temporizador de apagado" data-icon="moon"></button>
+    <button id="volBtn" title="Volumen" data-icon="vol"></button>
+  </div>
+</footer>
+
+
+<div id="skinLayer">
+  <section id="bigCard" class="glass sk"><img alt=""><b></b><small></small></section>
+  <button id="otherLyrics" class="pill sk" title="Cargar otra letra">Otras letras</button>
+  <div id="subTitle" class="sk"><b></b><small></small></div>
+  <div id="ring" class="sk">
+    <svg viewBox="-170 -170 340 340" aria-label="Progreso y volumen">
+      <path id="rpTrack" class="rtrack"/><path id="rpFill" class="rfill"/><circle id="rpDot" r="5" class="rdot"/><path id="rpHit" class="rhit"/>
+      <path id="rvTrack" class="rtrack"/><path id="rvFill" class="rfill"/><circle id="rvDot" r="5" class="rdot"/><path id="rvHit" class="rhit"/>
+    </svg>
+    <div id="ringCover"><img alt=""><b id="rTitle"></b><small id="rArtist"></small><span id="rTime"></span></div>
+  </div>
+  <div id="wheel" class="sk" aria-label="Lista en rueda"></div>
+  <section id="artistCard" class="glass sk">
+    <div class="acBg"></div>
+    <div class="acHead"><i data-icon="check"></i> Artista</div>
+    <h1 id="acName"></h1><p id="acPlaying"></p>
+    <div class="acBtns"><button id="acPlay" class="acPlay" data-icon="play" title="Reproducir"></button><button id="acFav" class="acRound" data-icon="heart" title="Favorito"></button><button id="acMore" class="acRound" data-icon="dots" title="Opciones"></button><button id="acSearch" class="acRound right" data-icon="search" title="Buscar"></button></div>
+    <div class="acCols"><div><h4>Popular</h4><ol id="acPop"></ol></div><div><h4>Álbumes</h4><div id="acAlb"></div></div></div>
+  </section>
+  <section id="nowCard" class="glass sk">
+    <small class="nowLbl">AHORA SUENA</small><img alt=""><b id="nTitle"></b><small id="nArtist"></small>
+    <div class="nowProg"><span id="nCur">0:00</span><input type="range" id="seek3" min="0" max="1000" value="0" aria-label="Progreso"><span id="nDur">0:00</span></div>
+    <div class="nowRow"><span id="nActivity"><i></i></span><button id="nFav" data-icon="heart" title="Favorito"></button><button id="nVol" data-icon="vol" title="Volumen"></button></div>
+  </section>
+</div>
+
+<section id="lyricStage" hidden aria-label="Letra">
+  <div id="lyCovers"></div>
+  <div id="lyBody"><div id="lyLines"></div></div>
+  <div id="lyTools"><button class="pill" id="lyLoad" title="Cargar un archivo .lrc o .txt">Cargar otra letra</button><button class="pill" id="lyClose" title="Volver">Cerrar letra</button></div>
+</section>
+
+<button id="npClose" aria-label="Cerrar reproductor">⌄</button>
+<nav id="tabs" class="glass"><button data-tab="home" class="on">Inicio</button><button data-tab="search">Buscar</button><button data-tab="library">Biblioteca</button><button data-tab="profile">Perfil</button></nav>
+<div id="volPop" class="glass" hidden>
+  <button id="mute" title="Silenciar o restaurar" data-icon="vol"></button>
+  <input type="range" id="volume" min="0" max="100" aria-label="Volumen">
+  <output id="volOut"></output>
+</div>
+<div id="overlay" hidden><section id="sheet" class="glass" role="dialog" aria-modal="true"></section></div>
+<div id="pop" class="glass" hidden></div>
+<div id="toast" class="glass" hidden></div>
+<input type="file" id="fileMusic" accept="audio/*,video/*,.mp3,.m4a,.flac,.wav,.ogg,.mp4,.webm,.mkv,.mov,.lrc,.txt" multiple hidden>
+<input type="file" id="fileExtra" hidden>
+
+<script src="js/core/util.js"></script>
+<script src="js/core/store.js"></script>
+<script src="js/core/analysis.js"></script>
+<script src="js/core/db.js"></script>
+<script src="js/data/demo.js"></script>
+<script src="js/player/engine.js"></script>
+<script src="js/ui/home.js"></script>
+<script src="js/ui/background.js"></script>
+<script src="js/core/library.js"></script>
+<script src="js/ui/dj.js"></script>
+<script src="js/ui/media.js"></script>
+<script src="js/ui/skins.js"></script>
+<script src="js/ui/lyrics.js"></script>
+<script src="js/ui/account.js"></script>
+<script src="js/ui/panels.js"></script>
+<script src="js/ui/mobile.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
