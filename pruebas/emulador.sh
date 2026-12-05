@@ -11,6 +11,9 @@ cancion() { sesion | grep -o "description=.*" | head -1 | cut -c13-80; }
 posicion() { sesion | grep -o "position=[0-9]*" | head -1 | cut -d= -f2; }
 captura() { adb exec-out screencap -p > "capturas/$1.png"; }
 
+# El emulador recién encendido va muy lento: se le deja asentarse y se ocultan sus avisos
+adb shell settings put global hide_error_dialogs 1
+sleep 90
 adb install -r app/build/outputs/apk/debug/app-debug.apk || { mal "no se pudo instalar"; exit 1; }
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 adb logcat -c
