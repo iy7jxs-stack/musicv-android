@@ -59,6 +59,8 @@ adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
 adb shell cmd statusbar expand-notifications; sleep 3; captura 3-notificacion
 adb shell cmd statusbar collapse
 adb shell am start -n $P/.MainActivity; sleep 3; captura 4-regreso
-adb logcat -d | grep -E "FATAL EXCEPTION|Uncaught" | grep -v lrclib | head -5 > capturas/errores.txt
+nota "registro: $(adb logcat -d | grep -E 'MusicV *:|CONSOLE' | sed -E 's/^[0-9-]+ ([0-9:]+)\.[0-9]+ .*(MusicV *:|CONSOLE[^]]*\])/\1/' | tail -45 | cut -c1-90 | tr '\n' ';')"
+nota "excepciones: $(adb logcat -d | grep -B2 -A6 'Uncaught remote exception' | head -9 | cut -c20-200 | tr '\n' ';')"
+adb logcat -d | grep -E "FATAL EXCEPTION|CONSOLE.*Uncaught" | grep -v lrclib | head -5 > capturas/errores.txt
 [ -s capturas/errores.txt ] && mal "errores: $(head -2 capturas/errores.txt | cut -c1-200)" || nota "sin cierres ni errores de JavaScript"
 exit $FALLOS

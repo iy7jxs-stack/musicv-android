@@ -53,6 +53,7 @@
     /* Órdenes que llegan desde la notificación, la pantalla bloqueada o los audífonos */
     control(cmd, value) {
       const E = MV.engine;
+      console.log('control ' + cmd + ' playing=' + st.playing + ' paused=' + E.audio.paused + ' t=' + E.audio.currentTime.toFixed(1));
       if (cmd === 'play' && !st.playing) E.play();
       if (cmd === 'pause' && st.playing) E.toggle();
       if (cmd === 'toggle') E.toggle();

@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
 
     /** Órdenes de la notificación, la pantalla bloqueada y los audífonos. */
     static void control(String command, double value) {
+        android.util.Log.i("MusicV", "orden " + command);
         MainActivity a = current.get();
         if (a == null) return;
         a.runOnUiThread(() -> a.web.evaluateJavascript("MV.mobile.control('" + command + "'," + value + ")", null));

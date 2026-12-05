@@ -55,6 +55,7 @@ public class PlaybackService extends Service {
 
     static void update(Context context, String newTitle, String newArtist, boolean isPlaying, long pos, long dur) {
         if (!newTitle.equals(title)) art = null;
+        android.util.Log.i("MusicV", "estado " + (isPlaying ? "sonando " : "pausa ") + pos + " " + newTitle);
         title = newTitle;
         artist = newArtist;
         playing = isPlaying;
