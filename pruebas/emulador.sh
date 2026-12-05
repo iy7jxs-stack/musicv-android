@@ -17,9 +17,22 @@ adb logcat -c
 adb shell am start -W -n $P/.MainActivity
 sleep 20
 captura 1-inicio
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml capturas/ui.xml >/dev/null
-XY=$(python3 pruebas/boton.py capturas/ui.xml "Reproducir o pausar")
-[ -n "$XY" ] || { mal "no se encontró el botón de reproducir"; exit 1; }
+XY=""
+for intento in 1 2 3 4; do
+  adb shell rm -f /sdcard/ui.xml
+  SALIDA=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1)
+  adb pull /sdcard/ui.xml capturas/ui.xml >/dev/null 2>&1
+  [ -f capturas/ui.xml ] && XY=$(python3 pruebas/boton.py capturas/ui.xml "Reproducir o pausar")
+  [ -n "$XY" ] && break
+  sleep 10
+done
+if [ -z "$XY" ]; then
+  nota "volcado: $SALIDA"
+  nota "ventana: $(adb shell dumpsys window | grep -m2 -E 'mCurrentFocus|mFocusedApp' | tr '\n' ' ')"
+  [ -f capturas/ui.xml ] && nota "textos: $(grep -oE '(text|content-desc)="[^"]+"' capturas/ui.xml | head -40 | tr '\n' ' ' | cut -c1-900)"
+  nota "log: $(adb logcat -d | grep -E 'chromium|FATAL|AndroidRuntime|com.musicv' | grep -iE 'error|exception|console|fatal' | head -8 | cut -c1-220 | tr '\n' ' ')"
+  mal "no se encontró el botón de reproducir"; exit 1
+fi
 adb shell input tap $XY
 sleep 6
 captura 2-sonando
