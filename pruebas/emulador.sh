@@ -17,6 +17,13 @@ adb logcat -c
 adb shell am start -W -n $P/.MainActivity
 sleep 20
 captura 1-inicio
+anr() {
+  adb logcat -d | grep -q "ANR in $P" || return 1
+  nota "ANR: $(adb logcat -d | grep -A22 "ANR in $P" | sed -E 's/^.*ActivityManager: //' | tr '\n' ';' | cut -c1-1400)"
+  nota "hilo principal: $(adb shell 'su 0 sh -c "cat /data/anr/anr_* 2>/dev/null"' | grep -m1 -A28 '"main" ' | grep -E 'main|at |native:' | head -22 | sed 's/^ *//' | tr '\n' ';' | cut -c1-1500)"
+}
+if anr; then nota "la app mostró 'no responde' al abrir"; B=""; adb shell uiautomator dump /sdcard/a.xml >/dev/null 2>&1; adb pull /sdcard/a.xml capturas/a.xml >/dev/null 2>&1; B=$(python3 pruebas/boton.py capturas/a.xml 'text="Wait"'); [ -n "$B" ] && adb shell input tap $B; sleep 20; fi
+
 XY=""
 for intento in 1 2 3 4; do
   adb shell rm -f /sdcard/ui.xml
@@ -75,4 +82,5 @@ adb shell cmd statusbar collapse
 adb shell am start -n $P/.MainActivity; sleep 3; captura 4-regreso
 adb logcat -d | grep -E "FATAL EXCEPTION|CONSOLE.*Uncaught" | grep -v lrclib | head -5 > capturas/errores.txt
 [ -s capturas/errores.txt ] && mal "errores: $(head -2 capturas/errores.txt | cut -c1-200)" || nota "sin cierres ni errores de JavaScript"
+anr && mal "hubo avisos de la app sin responder"
 exit $FALLOS
