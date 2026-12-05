@@ -1,10 +1,14 @@
 name: Construir APK
 on:
   push:
+    paths-ignore: ['**.md']
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -14,27 +18,48 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - run: gradle assembleDebug --no-daemon
-      - run: cp app/build/outputs/apk/debug/app-debug.apk MusicV.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MusicV-APK
-          path: MusicV.apk
-      # Paquete para Google Play: solo se genera cuando exista la llave en los secretos
-      - name: Paquete firmado para Google Play
-        id: play
+      - name: Construir APK firmado
         env:
           KEY_B64: ${{ secrets.MUSICV_KEYSTORE_BASE64 }}
-          MUSICV_STORE_PASSWORD: ${{ secrets.MUSICV_STORE_PASSWORD }}
-          MUSICV_KEY_ALIAS: ${{ secrets.MUSICV_KEY_ALIAS }}
+          SECRET_PASSWORD: ${{ secrets.MUSICV_STORE_PASSWORD }}
+          SECRET_ALIAS: ${{ secrets.MUSICV_KEY_ALIAS }}
         run: |
-          if [ -z "$KEY_B64" ]; then echo "Sin llave: no se genera el AAB"; exit 0; fi
-          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/play.jks"
-          MUSICV_KEYSTORE="$RUNNER_TEMP/play.jks" gradle bundleRelease --no-daemon
-          cp app/build/outputs/bundle/release/app-release.aab MusicV.aab
-          echo "built=true" >> "$GITHUB_OUTPUT"
-      - if: steps.play.outputs.built == 'true'
+          export MUSICV_KEYSTORE="$RUNNER_TEMP/firma.jks"
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | base64 -d > "$MUSICV_KEYSTORE"
+            export MUSICV_STORE_PASSWORD="$SECRET_PASSWORD" MUSICV_KEY_ALIAS="$SECRET_ALIAS"
+          else
+            export MUSICV_STORE_PASSWORD="$(openssl rand -hex 16)" MUSICV_KEY_ALIAS=musicv
+            keytool -genkeypair -keystore "$MUSICV_KEYSTORE" -storepass "$MUSICV_STORE_PASSWORD" -keypass "$MUSICV_STORE_PASSWORD" \
+              -alias musicv -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=MusicV"
+          fi
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk MusicV.apk
+          "$ANDROID_HOME"/build-tools/*/aapt2 dump permissions MusicV.apk 2>/dev/null | tr '\n' ' ' | sed 's/^/::notice title=permisos::/' ; echo
+      - name: Activar aceleración
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Probar en un Android emulado
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          script: bash pruebas/emulador.sh
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: MusicV-AAB
-          path: MusicV.aab
+          name: capturas
+          path: capturas
+      - name: Publicar el APK (solo si pasó la prueba)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v0.7.0-${{ github.run_number }}" MusicV.apk --title "MusicV 0.7.0 (${{ github.run_number }})" \
+            --notes "APK de prueba para Android 8 o superior. No usa internet." --latest

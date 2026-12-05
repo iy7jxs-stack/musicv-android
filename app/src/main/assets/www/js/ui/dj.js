@@ -1,4 +1,4 @@
-/* DJ Music Mix: automático, manual (dos decks) y continuo. */
+/* DJ Music Mix: DJ con IA (habla y elige), automático, manual (dos platos) y continuo. */
 (() => {
   const { el } = MV, S = MV.store, st = S.state;
   const MODES = [['ai', 'DJ con IA'], ['auto', 'Automático'], ['manual', 'Manual'], ['continuous', 'Continuo']];
@@ -13,72 +13,85 @@
     paint();
     return { node: el('div', { className: 'band' }, el('span', { textContent: label }), input, out), input, paint };
   }
+  let session = 0;
 
   MV.dj = function render(open) {
-    const E = MV.engine, tabs = el('div', { className: 'row' },
-      MODES.map(([k, n]) => btn(n, () => { E.djMode(k); if (k !== 'manual' && !st.playing) E.play(); render(open); }, st.dj === k ? 'on' : '')),
-      btn('Apagado', () => { E.djMode(null); render(open); }, st.dj ? '' : 'on'));
+    const E = MV.engine, again = () => render(open), mine = ++session;
+    const tabs = el('div', { className: 'row' },
+      MODES.map(([k, n]) => btn(n, () => { E.djMode(k); if (k !== 'manual' && !st.playing) E.play(); again(); }, st.dj === k ? 'on' : '')),
+      btn('Apagado', () => { E.djMode(null); again(); }, st.dj ? '' : 'on'));
+    const length = () => slider('Mezcla', 2, 30, 1, st.fade, v => { S.set({ fade: v }); E.replan(); }, v => v + ' s').node;
     let body = [note('Elige un modo.')], tick = null;
+    const key = MV.analysis.keyName;
+    const sheetLine = (t, a) => `${t.title}` + (a ? ` · ${Math.round(a.bpm)} BPM · ${key(a.key)} (${E.camelot(a.key)})` : '');
 
     if (st.dj === 'auto') {
-      const next = el('p', { className: 'note' });
-      body = [note('Antes de que termine cada canción, mezcla la siguiente de la cola con un crossfade. No analiza BPM ni tonalidad.'),
-        slider('Mezcla', 2, 12, 1, st.fade, v => S.set({ fade: v }), v => v + ' s').node, next,
-        btn('Mezclar ahora', () => E.next())];
-      tick = () => { const t = S.track(E.nextId); next.textContent = `Suena: ${S.current().title}` + (st.shuffle ? ' · siguiente al azar' : t ? ` · Siguiente: ${t.title}` : ''); };
+      const next = note('');
+      body = [note('Antes de que termine cada canción, mezcla la siguiente de la cola.'), length(), next, btn('Mezclar ahora', () => E.mixNow())];
+      tick = () => { const c = S.current(), t = S.track(E.nextId); next.textContent = `Suena: ${c?.title || '—'}` + (st.shuffle ? ' · siguiente al azar' : t ? ` · Siguiente: ${t.title}` : ''); };
     }
     if (st.dj === 'ai') {
-      const info = el('div', { className: 'aiBox' }), style = el('div', { className: 'row' },
-        [['club', 'Club (mezcla en cualquier parte)'], ['smooth', 'Suave (del final al inicio)']].map(([k, n]) => btn(n, () => { S.set({ aiStyle: k }); render(open); }, st.aiStyle === k ? 'on' : '')));
-      body = [note('Un DJ integrado que trabaja solo, sin internet: analiza cada canción de tu equipo (tempo, tonalidad, compases y energía), ajusta el tempo, intercambia los graves y entra sobre el compás. En modo Club también mezcla a mitad de canción y entra directo al punto fuerte, como en una discoteca.'),
-        style, info, btn('Mezclar ahora', () => { if (!E.ai.mixNow()) MV.toast('Espera un momento: todavía analiza las canciones'); })];
+      const info = el('div', { className: 'aiBox' }), ideas = el('div');
+      const energy = el('div', { className: 'row' }, [[-1, 'Más calma'], [0, 'Mantener'], [1, 'Más energía']].map(([v, n]) =>
+        btn(n, () => { S.set({ energy: v }); E.replan(); again(); }, (st.energy || 0) === v ? 'on' : '')));
+      const style = el('div', { className: 'row' }, [['club', 'Club (entra a mitad)'], ['smooth', 'Suave (al final)']].map(([k, n]) =>
+        btn(n, () => { S.set({ aiStyle: k }); E.replan(); again(); }, st.aiStyle === k ? 'on' : '')));
+      const voice = el('div', { className: 'row' },
+        btn(`Voz del DJ: ${st.djVoice ? 'sí' : 'no'}`, () => { S.set({ djVoice: !st.djVoice }); E.replan(); again(); }, st.djVoice ? 'on' : ''),
+        btn('Que hable ahora', () => { const c = S.current(), a = E.ana(c.id); E.say(`Estás escuchando ${c.title}` + (a ? `, a ${Math.round(a.bpm)} pulsos por minuto, en ${key(a.key).replace('#', ' sostenido')}` : '') + '. Esto es MusicV.'); }));
+      body = [note('El DJ trabaja dentro de tu teléfono: mide tempo, tonalidad y energía de tus canciones, elige la que mejor combina, ajusta el tempo, cambia los graves y la presenta con voz. No entiende preguntas habladas.'),
+        voice, energy, style, length(), info,
+        el('div', { className: 'row' }, btn('Mezclar ahora', () => E.mixNow(), 'on'), btn('Elegir otra siguiente', () => E.replan()),
+          btn('Analizar mi música', async () => { for (const t of st.tracks.filter(t => E.ana(t.id) === undefined)) { if (session !== mine || document.querySelector('#overlay').hidden) return; await E.analyze(t.id); } MV.toast('Análisis terminado'); })),
+        el('h3', { textContent: 'Combinan con esta canción' }), ideas];
+      let shown = '';
       tick = () => {
-        const a = E.ai.status(), c = S.current(), nx = a.next, cur = a.cur;
-        const key = MV.analysis.keyName;
-        const lines = [];
-        lines.push(`Suena: ${c.title}` + (cur ? ` · ${Math.round(cur.bpm)} BPM · ${key(cur.key)}` : a.busy ? ' · analizando…' : ' · sin análisis (se usará fundido simple)'));
-        if (nx) lines.push(`Siguiente: ${nx.title}` + (a.nextAna ? ` · ${Math.round(a.nextAna.bpm)} BPM · ${key(a.nextAna.key)}` : ' · analizando…'));
-        else lines.push(st.shuffle ? 'Siguiente: al azar al llegar el momento' : 'Siguiente: —');
-        if (a.mixing) lines.push('● Mezclando ahora…');
-        else if (a.plan) lines.push(`Plan: ${a.plan.text}`, `Empieza en ${MV.time(a.plan.exitAt)} y dura ${a.plan.len.toFixed(1)} s${a.plan.mid ? ' (a mitad de la canción)' : ''}`);
+        const c = S.current(); if (!c) return;
+        const a = E.ana(c.id), p = E.ai.plan, nx = p && S.track(p.to);
+        const lines = ['Suena: ' + sheetLine(c, a) + (a === undefined ? ' · analizando…' : a === false ? ' · sin análisis' : '')];
+        lines.push(nx ? 'Siguiente: ' + sheetLine(nx, E.ana(nx.id)) : 'Siguiente: eligiendo…');
+        if (E.mixing) lines.push('● Mezclando ahora…');
+        else if (p) lines.push(`${p.plan.text}`, `Empieza en ${MV.time(p.plan.exitAt)} y dura ${Math.round(p.plan.len)} s`);
+        const done = st.tracks.filter(t => E.ana(t.id) !== undefined).length;
+        lines.push(`Canciones analizadas: ${done} de ${st.tracks.length}`);
+        if (st.djVoice && E.voiceStatus === 'sin voz en español') lines.push('Tu teléfono no tiene voz en español instalada: actívala en Ajustes > Texto a voz.');
         info.replaceChildren(...lines.map(t => el('p', { className: 'note', textContent: t })));
+        const best = E.matches(c.id, 4), sig = best.map(m => m.t.id).join();
+        if (sig !== shown || !ideas.firstChild) {
+          shown = sig;
+          ideas.replaceChildren(...(best.length ? best.map(m => el('div', { className: 'item' }, el('img', { src: m.t.cover, alt: '' }),
+            el('div', { className: 'txt' }, el('b', { textContent: m.t.title }), el('small', { textContent: `${Math.round(m.a.bpm)} BPM · ${E.camelot(m.a.key)} · ${Math.round(Math.max(0, Math.min(1, m.s)) * 100)} % compatible` })),
+            btn('Poner', () => E.play(m.t.id)))) : [note('Aparecerán cuando haya más canciones analizadas.')]));
+        }
       };
     }
-    if (st.dj === 'continuous') body = [note('Reproduce la cola sin detenerse: prepara la siguiente canción antes de que termine la actual y vuelve a empezar al llegar al final.')];
+    if (st.dj === 'continuous') body = [note('Reproduce la cola sin detenerse, uniendo una canción con la siguiente.')];
 
     if (st.dj === 'manual') {
       const decks = [0, 1].map(n => {
-        const c = E.ch[n], img = el('img', { alt: '' }), name = el('b'), who = el('small'), time = el('span', { className: 'note' });
-        const select = el('select', { className: 'field', 'aria-label': 'Canción del deck', onchange: e => { E.deckLoad(n, e.target.value); tick(); } },
-          st.tracks.map(t => el('option', { value: t.id, textContent: `${t.title} — ${t.artist}` })));
+        const img = el('img', { alt: '' }), name = el('b'), who = el('small'), time = el('span', { className: 'note' });
+        const select = el('select', { className: 'field', 'aria-label': 'Canción del deck', onchange: e => E.deckLoad(n, e.target.value) },
+          st.tracks.slice(0, 500).map(t => el('option', { value: t.id, textContent: `${t.title} — ${t.artist}` })));
         const play = btn('Reproducir', () => E.deckToggle(n));
-        const pos = slider('Posición', 0, 1000, 1, 0, v => { if (isFinite(c.audio.duration)) c.audio.currentTime = v / 1000 * c.audio.duration; }, () => '');
         const node = el('div', { className: 'deck' }, el('h3', { textContent: 'Deck ' + 'AB'[n] }),
-          el('div', { className: 'row' }, img, el('div', { className: 'txt' }, name, who)), select,
-          el('div', { className: 'row' }, play, time), pos.node,
-          slider('Volumen', 0, 100, 1, Math.round(c.vol * 100), v => E.deckVolume(n, v / 100), v => v + '%').node,
-          ['Graves', 'Medios', 'Agudos'].map((l, i) => slider(l, -24, 12, 1, c.eq[i], v => E.deckEq(n, i, v), v => v + ' dB').node),
-          slider('Tempo', .85, 1.15, .01, c.audio.playbackRate, v => E.deckRate(n, v), v => Math.round(v * 100) + '%').node);
+          el('div', { className: 'row' }, img, el('div', { className: 'txt' }, name, who)), select, el('div', { className: 'row' }, play, time),
+          slider('Volumen', 0, 100, 1, 100, v => E.deck(n, { vol: v / 100 }), v => v + '%').node,
+          slider('Graves', -12, 12, 1, 0, v => E.deck(n, { bass: v }), v => v + ' dB').node,
+          slider('Tempo', .9, 1.1, .01, 1, v => E.deck(n, { rate: v }), v => Math.round(v * 100) + '%').node);
         return { node, update() {
-          const t = S.track(c.id);
-          if (img.dataset.id !== t.id) { img.dataset.id = t.id; img.src = t.cover; name.textContent = t.title; who.textContent = t.artist; select.value = t.id; }
-          const d = c.audio.duration || t.duration || 0;
-          play.textContent = c.audio.paused ? 'Reproducir' : 'Pausar';
-          time.textContent = `${MV.time(c.audio.currentTime)} / ${MV.time(d)}`;
-          if (document.activeElement !== pos.input) { pos.input.value = d ? c.audio.currentTime / d * 1000 : 0; pos.paint(); }
+          const d = E.decks[n] || {}, t = S.track(d.id);
+          if (t && img.dataset.id !== t.id) { img.dataset.id = t.id; img.src = t.cover; name.textContent = t.title; who.textContent = t.artist; select.value = t.id; }
+          play.textContent = d.playing ? 'Pausar' : 'Reproducir';
+          time.textContent = `${MV.time(d.time || 0)} / ${MV.time(d.duration || 0)}`;
           node.classList.toggle('live', E.active === n);
         } };
       });
-      const x = slider('A ⇄ B', 0, 1, .01, E.cross, v => { clearInterval(E.mixing); E.setCross(v); }, () => '');
-      let secs = 6;
-      body = [el('div', { className: 'decks' }, decks.map(d => d.node)), x.node,
-        slider('Transición', 2, 12, 1, secs, v => secs = v, v => v + ' s').node,
-        btn('Hacer transición', () => E.transition(secs, () => { x.input.value = E.cross; x.paint(); }), 'on'),
-        note('Al salir del modo manual sigue sonando el deck dominante.')];
+      const x = slider('A ⇄ B', 0, 1, .01, E.cross || 0, v => E.setCross(v), () => '');
+      body = [el('div', { className: 'decks' }, decks.map(d => d.node)), x.node, note('Al salir del modo manual sigue sonando el deck dominante.')];
       tick = () => decks.forEach(d => d.update());
     }
     open('DJ Music Mix', [tabs, ...body]);
     document.querySelector('#sheet').classList.toggle('wide', st.dj === 'manual');
-    if (tick) { tick(); const h = setInterval(() => tabs.isConnected && !document.querySelector('#overlay').hidden ? tick() : clearInterval(h), 250); }
+    if (tick) { tick(); const h = setInterval(() => session === mine && tabs.isConnected && !document.querySelector('#overlay').hidden ? tick() : clearInterval(h), 500); }
   };
 })();

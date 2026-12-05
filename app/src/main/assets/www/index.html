@@ -11,8 +11,7 @@
 </head>
 <body data-skin="main">
 <div id="bg">
-  <div id="bgCover"></div>
-  <video id="bgVideo" muted loop playsinline autoplay></video>
+  <canvas id="bgCover"></canvas>
   <div id="ambient"></div>
   <div id="shade"></div>
   <div id="edge"></div>
@@ -20,12 +19,8 @@
 
 <header>
   <div id="brand">Music</div>
-  <div id="date"></div>
-  <div id="clock"></div>
-  <div id="status" aria-label="Estado"><span id="stBatt" hidden><i class="batt"><b></b></i><span></span></span><span id="stClock"></span></div>
   <button id="sideTab" title="Menú lateral" data-icon="down"></button>
   <aside id="side" class="glass" aria-label="Menú lateral"></aside>
-  <div id="srcPop" class="glass" hidden></div>
 </header>
 
 <aside id="queue">
@@ -48,7 +43,6 @@
 
 <footer id="player" class="glass">
   <div class="g gL">
-    <div id="activity" title="Actividad de reproducción: elegir fuente de música"><i></i></div>
     <button id="repeat" title="Repetir" data-icon="repeat"></button>
     <button id="fav" title="Favorito" data-icon="heart"></button>
     <button id="more" title="Opciones" data-icon="dots"></button>
@@ -64,8 +58,7 @@
     <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Progreso">
   </div>
   <span id="times"><span id="tCur">0:00</span> / <span id="tDur">0:00</span></span>
-  <div id="npClock"><span id="npDate"></span><b id="npTime"></b></div>
-    <div id="npCard" class="glass"></div>
+  <div id="npCard" class="glass"></div>
     <div id="npTimes"><span id="npElapsed">0:00</span><span id="npLeft">-0:00</span></div>
     <input id="npVol" type="range" min="0" max="100" aria-label="Volumen">
     <div id="seekRow"><span id="sCur">0:00</span><input type="range" id="seek2" min="0" max="1000" value="0" aria-label="Progreso"><span id="sDur">0:00</span></div>
@@ -100,7 +93,7 @@
   <section id="nowCard" class="glass sk">
     <small class="nowLbl">AHORA SUENA</small><img alt=""><b id="nTitle"></b><small id="nArtist"></small>
     <div class="nowProg"><span id="nCur">0:00</span><input type="range" id="seek3" min="0" max="1000" value="0" aria-label="Progreso"><span id="nDur">0:00</span></div>
-    <div class="nowRow"><span id="nActivity"><i></i></span><button id="nFav" data-icon="heart" title="Favorito"></button><button id="nVol" data-icon="vol" title="Volumen"></button></div>
+    <div class="nowRow"><button id="nFav" data-icon="heart" title="Favorito"></button><button id="nVol" data-icon="vol" title="Volumen"></button></div>
   </section>
 </div>
 
@@ -110,6 +103,7 @@
   <div id="lyTools"><button class="pill" id="lyLoad" title="Cargar un archivo .lrc o .txt">Cargar otra letra</button><button class="pill" id="lyClose" title="Volver">Cerrar letra</button></div>
 </section>
 
+<section id="empty" hidden><img src="assets/logo.svg" alt="" width="84" height="84"><h2></h2><p></p><button class="pill"></button></section>
 <button id="npClose" aria-label="Cerrar reproductor">⌄</button>
 <nav id="tabs" class="glass"><button data-tab="home" class="on">Inicio</button><button data-tab="search">Buscar</button><button data-tab="library">Biblioteca</button><button data-tab="profile">Perfil</button></nav>
 <div id="volPop" class="glass" hidden>
@@ -120,20 +114,16 @@
 <div id="overlay" hidden><section id="sheet" class="glass" role="dialog" aria-modal="true"></section></div>
 <div id="pop" class="glass" hidden></div>
 <div id="toast" class="glass" hidden></div>
-<input type="file" id="fileMusic" accept="audio/*,video/*,.mp3,.m4a,.flac,.wav,.ogg,.mp4,.webm,.mkv,.mov,.lrc,.txt" multiple hidden>
 <input type="file" id="fileExtra" hidden>
 
 <script src="js/core/util.js"></script>
 <script src="js/core/store.js"></script>
 <script src="js/core/analysis.js"></script>
-<script src="js/core/db.js"></script>
-<script src="js/data/demo.js"></script>
 <script src="js/player/engine.js"></script>
 <script src="js/ui/home.js"></script>
 <script src="js/ui/background.js"></script>
 <script src="js/core/library.js"></script>
 <script src="js/ui/dj.js"></script>
-<script src="js/ui/media.js"></script>
 <script src="js/ui/skins.js"></script>
 <script src="js/ui/lyrics.js"></script>
 <script src="js/ui/account.js"></script>

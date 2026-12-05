@@ -15,7 +15,7 @@ Settings > Secrets and variables > Actions con estos nombres:
 Con eso, la construcción genera además el artefacto **MusicV-AAB**.
 
 ## Antes de enviar
-- Decidir sobre las letras de LRCLIB: no está garantizado que tengan licencia.
+- Declarar el uso del permiso de lectura de audio.
 - Material de la ficha: icono 512x512, gráfico 1024x500, capturas del teléfono, descripción.
 - Revisar que el nombre "MusicV" no esté registrado por otra persona.
 

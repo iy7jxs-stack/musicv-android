@@ -65,6 +65,7 @@
   let wheelOff = 0, wheelFor = null;
   function wheel() {
     const box = $('#wheel'), q = st.queue, c = Math.max(0, q.indexOf(st.currentId));
+    if (!q.length) return box.replaceChildren();
     if (wheelFor !== st.currentId) { wheelFor = st.currentId; wheelOff = 0; }
     const f = ((c + wheelOff) % q.length + q.length) % q.length;
     box.replaceChildren(...[-3, -2, -1, 0, 1, 2, 3].filter(o => q.length > Math.abs(o) * 2 || o === 0).map(o => {
@@ -106,8 +107,8 @@
   function renderAll(changed = {}) {
     const k = st.skin, onlyTime = Object.keys(changed).length === 1 && 'time' in changed;
     if (k === 's1' || k === 's2') simple();
-    if (k === 's3') { ring(); if (!onlyTime) wheel(); }
-    if (k === 's5') { if (!onlyTime) panels(); state(); }
+    if (k === 's3') { ring(); if (!Object.keys(changed).length || 'currentId' in changed || 'queue' in changed) wheel(); }
+    if (k === 's5') { if (!onlyTime && ('currentId' in changed || 'tracks' in changed || !Object.keys(changed).length)) panels(); state(); }
     seekBars();
   }
 

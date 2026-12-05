@@ -2,17 +2,18 @@ package com.musicv.app;
 
 import android.Manifest;
 import android.app.Activity;
-import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.ContentObserver;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.util.Base64;
-import android.graphics.BitmapFactory;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.WindowInsets;
-import android.widget.FrameLayout;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -21,34 +22,67 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.ref.WeakReference;
 
-/** Ventana de MusicV. La interfaz va dentro del APK; internet solo se usa para buscar letras. */
+/** La pantalla de MusicV. No usa internet: la interfaz va dentro del APK. */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final int PICK = 1;
-    private WebView web;
-    private ValueCallback<Uri[]> pending;
-    private static WeakReference<MainActivity> current = new WeakReference<>(null);
+    private static final int ASK = 2;
 
-    /** Órdenes de la notificación, la pantalla bloqueada y los audífonos. */
-    static void control(String command, double value) {
-        android.util.Log.i("MusicV", "orden " + command);
-        MainActivity a = current.get();
-        if (a == null) return;
-        a.runOnUiThread(() -> a.web.evaluateJavascript("MV.mobile.control('" + command + "'," + value + ")", null));
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private WebView web;
+    private Engine engine;
+    private ValueCallback<Uri[]> pending;
+    private boolean visible;
+    private ContentObserver observer;
+
+    private final Runnable push = () -> {
+        if (web != null) web.evaluateJavascript("window.MV&&MV.mobile&&MV.mobile.event(" + engine.state() + ")", null);
+    };
+    private final Runnable clock = new Runnable() {
+        @Override
+        public void run() {
+            if (!visible) return;
+            if (engine.playing()) push.run();
+            handler.postDelayed(this, 500);
+        }
+    };
+    private final Runnable libraryChanged = () -> js("MV.mobile.libraryChanged()");
+
+    private void js(String code) {
+        if (web != null) web.evaluateJavascript("window.MV&&MV.mobile&&" + code, null);
+    }
+
+    private static String audioPermission() {
+        return Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
+    }
+
+    private boolean allowed() {
+        return checkSelfPermission(audioPermission()) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void askPermission() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(new String[]{audioPermission(), Manifest.permission.POST_NOTIFICATIONS}, ASK);
+        } else {
+            requestPermissions(new String[]{audioPermission()}, ASK);
+        }
     }
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        engine = Engine.get(this);
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
-        // Mientras suena música en segundo plano, Android no debe descartar la interfaz
-        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         root.addView(web);
@@ -62,41 +96,25 @@ public class MainActivity extends Activity {
             });
         }
         setContentView(root);
-        current = new WeakReference<>(this);
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
         s.setTextZoom(100);
 
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                if (!HOST.equals(uri.getHost()) || uri.getPath() == null) return null;
-                String path = uri.getPath().substring(1);
-                try {
-                    InputStream in = getAssets().open("www/" + path);
-                    return new WebResourceResponse(mime(path), "UTF-8", in);
-                } catch (IOException e) {
-                    return null;
-                }
+                return serve(request.getUrl());
             }
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (HOST.equals(request.getUrl().getHost())) return false;
-                // Enlaces externos (Apple Music, Spotify...) se abren fuera de MusicV
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
-                } catch (RuntimeException ignored) {
-                    // No hay ninguna aplicación que abra el enlace
-                }
-                return true;
+                return !HOST.equals(request.getUrl().getHost());
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -106,11 +124,7 @@ public class MainActivity extends Activity {
                 pending = callback;
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                String accept = String.join(",", params.getAcceptTypes());
-                if (accept.startsWith("image")) intent.setType("image/*");
-                else if (accept.startsWith("video")) intent.setType("video/*");
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                intent.setType(String.join(",", params.getAcceptTypes()).startsWith("image") ? "image/*" : "*/*");
                 try {
                     startActivityForResult(intent, PICK);
                 } catch (Exception e) {
@@ -121,11 +135,39 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
-        }
+        engine.onScreen = () -> handler.post(push);
+        observer = new ContentObserver(handler) {
+            @Override
+            public void onChange(boolean self) {
+                // Una descarga provoca varios avisos seguidos: se espera a que terminen
+                handler.removeCallbacks(libraryChanged);
+                handler.postDelayed(libraryChanged, 2000);
+            }
+        };
+        getContentResolver().registerContentObserver(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer);
+
+        if (!allowed() && state == null) askPermission();
         web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    /** Sirve la interfaz, las carátulas y (solo para analizarlas) las canciones. */
+    private WebResourceResponse serve(Uri uri) {
+        if (!HOST.equals(uri.getHost()) || uri.getPath() == null) return null;
+        String path = uri.getPath().substring(1);
+        try {
+            if (path.startsWith("art/")) {
+                byte[] art = Library.art(this, Long.parseLong(path.substring(4)));
+                if (art != null) return new WebResourceResponse("image/jpeg", null, new ByteArrayInputStream(art));
+                return new WebResourceResponse("image/svg+xml", "UTF-8", getAssets().open("www/assets/nocover.svg"));
+            }
+            if (path.startsWith("audio/")) {
+                InputStream in = getContentResolver().openInputStream(Library.uri(Long.parseLong(path.substring(6))));
+                return new WebResourceResponse("application/octet-stream", null, in);
+            }
+            return new WebResourceResponse(mime(path), "UTF-8", getAssets().open("www/" + path));
+        } catch (IOException | RuntimeException e) {
+            return new WebResourceResponse("text/plain", "UTF-8", 404, "No existe", null, new ByteArrayInputStream(new byte[0]));
+        }
     }
 
     private static String mime(String path) {
@@ -134,28 +176,38 @@ public class MainActivity extends Activity {
         if (path.endsWith(".css")) return "text/css";
         if (path.endsWith(".svg")) return "image/svg+xml";
         if (path.endsWith(".jpg")) return "image/jpeg";
-        if (path.endsWith(".webm")) return "video/webm";
         return "application/octet-stream";
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        visible = true;
+        handler.post(clock);
+        handler.post(push);
+        js("MV.mobile.libraryChanged()");
+    }
+
+    @Override
+    protected void onPause() {
+        visible = false;
+        handler.removeCallbacks(clock);
+        super.onPause();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        js("MV.mobile.libraryChanged()");
     }
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         if (request != PICK || pending == null) return;
-        Uri[] uris = null;
-        if (result == RESULT_OK && data != null) {
-            ClipData clip = data.getClipData();
-            if (clip != null) {
-                uris = new Uri[clip.getItemCount()];
-                for (int i = 0; i < uris.length; i++) uris[i] = clip.getItemAt(i).getUri();
-            } else if (data.getData() != null) {
-                uris = new Uri[]{data.getData()};
-            }
-        }
-        pending.onReceiveValue(uris);
+        pending.onReceiveValue(result == RESULT_OK && data != null && data.getData() != null ? new Uri[]{data.getData()} : null);
         pending = null;
     }
 
-    /** Atrás cierra primero lo que esté abierto; en el inicio deja la música sonando en segundo plano. */
+    /** Atrás cierra primero lo que esté abierto; en el inicio deja la música sonando. */
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
@@ -166,27 +218,74 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        stopService(new Intent(this, PlaybackService.class));
+        engine.onScreen = null;
+        getContentResolver().unregisterContentObserver(observer);
+        handler.removeCallbacksAndMessages(null);
         web.destroy();
+        web = null;
         super.onDestroy();
     }
 
     private class Bridge {
+        private volatile String snapshot;
+
         @JavascriptInterface
-        public void update(String title, String artist, boolean playing, double position, double duration) {
-            runOnUiThread(() -> PlaybackService.update(MainActivity.this, title, artist, playing,
-                    (long) (position * 1000), (long) (duration * 1000)));
+        public boolean allowed() {
+            return MainActivity.this.allowed();
         }
 
         @JavascriptInterface
-        public void artwork(String base64) {
-            byte[] data = Base64.decode(base64, Base64.DEFAULT);
-            runOnUiThread(() -> PlaybackService.artwork(BitmapFactory.decodeByteArray(data, 0, data.length)));
+        public void askPermission() {
+            runOnUiThread(() -> {
+                if (shouldShowRequestPermissionRationale(audioPermission()) || !getPreferences(MODE_PRIVATE).getBoolean("asked", false)) {
+                    getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply();
+                    MainActivity.this.askPermission();
+                } else {
+                    // Android ya no vuelve a preguntar: se abre la ficha de la app para activarlo
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String library() {
+            return MainActivity.this.allowed() ? Library.scan(MainActivity.this) : "[]";
+        }
+
+        /** El motor vive en el hilo principal; se espera su respuesta. */
+        @JavascriptInterface
+        public String state() {
+            java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            handler.post(() -> {
+                snapshot = engine.state();
+                done.countDown();
+            });
+            try {
+                done.await(1, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return snapshot == null ? "{}" : snapshot;
+        }
+
+        @JavascriptInterface
+        public void command(String json) {
+            handler.post(() -> {
+                try {
+                    engine.command(new JSONObject(json));
+                } catch (JSONException | RuntimeException e) {
+                    android.util.Log.w("MusicV", "orden inválida " + json, e);
+                }
+            });
         }
 
         @JavascriptInterface
         public void exit() {
-            runOnUiThread(MainActivity.this::finishAndRemoveTask);
+            handler.post(() -> {
+                engine.pause();
+                stopService(new Intent(MainActivity.this, PlaybackService.class));
+                finishAndRemoveTask();
+            });
         }
     }
 }

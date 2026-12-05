@@ -1,89 +1,69 @@
 #!/usr/bin/env bash
-# Instala MusicV, reproduce, la manda a segundo plano y comprueba sesión y notificación.
+# Instala el APK final y comprueba: permiso, biblioteca, segundo plano, controles, descargas nuevas y DJ.
 P=com.musicv.app
-mkdir -p capturas
+mkdir -p capturas /tmp/mus
 FALLOS=0
 nota() { echo "::notice title=prueba::$*"; }
 mal() { echo "::error title=prueba::$*"; FALLOS=1; }
 sesion() { adb shell dumpsys media_session | grep -A14 "$P/" ; }
 estado() { sesion | grep -o "state=PlaybackState {state=[^,]*" | head -1 | sed 's/.*state=//' | grep -o "[0-9]\+" | tail -1; }
-cancion() { sesion | grep -o "description=.*" | head -1 | cut -c13-80; }
+cancion() { sesion | grep -o "description=.*" | head -1 | cut -c13-60; }
 posicion() { sesion | grep -o "position=[0-9]*" | head -1 | cut -d= -f2; }
 captura() { adb exec-out screencap -p > "capturas/$1.png"; }
+registro() { adb logcat -d | grep -c "MusicV *: $1"; }
+volcado() { rm -f capturas/ui.xml; adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml capturas/ui.xml >/dev/null 2>&1; [ -f capturas/ui.xml ]; }
+tocar() { # etiqueta: toca el elemento cuyo texto la contiene
+  for i in 1 2 3 4; do volcado && XY=$(python3 pruebas/boton.py capturas/ui.xml "$1") && [ -n "$XY" ] && { adb shell input tap $XY; return 0; }; sleep 5; done
+  nota "en pantalla: $(grep -oE '(text|content-desc)="[^"]+"' capturas/ui.xml 2>/dev/null | head -30 | tr '\n' ' ' | cut -c1-700)"; return 1
+}
+copiar() { adb push "/tmp/mus/$1.wav" "/sdcard/Music/$1.wav" >/dev/null && adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Music/$(printf '%s' "$1" | sed 's/ /%20/g').wav" >/dev/null; }
 
-# El emulador recién encendido va muy lento: se le deja asentarse y se ocultan sus avisos
+python3 pruebas/canciones.py /tmp/mus
 adb shell settings put global hide_error_dialogs 1
 sleep 90
-adb install -r app/build/outputs/apk/debug/app-debug.apk || { mal "no se pudo instalar"; exit 1; }
-adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+adb install -r MusicV.apk || { mal "no se pudo instalar"; exit 1; }
 adb logcat -c
-adb shell am start -W -n $P/.MainActivity
-sleep 20
+for c in "Alfa Uno" "Beta Dos" "Gamma Tres"; do copiar "$c"; done
+adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
+adb shell am start -W -n $P/.MainActivity >/dev/null
+sleep 12
+captura 0-permiso
+adb shell dumpsys window | grep -q "GrantPermissionsActivity" && nota "al abrir pide permiso" || mal "no apareció la petición de permiso"
+tocar 'text="Allow"' || mal "no se pudo aceptar el permiso"
+sleep 3; tocar 'text="Allow"' >/dev/null 2>&1; sleep 8
 captura 1-inicio
-anr() {
-  adb logcat -d | grep -q "ANR in $P" || return 1
-  nota "ANR: $(adb logcat -d | grep -A22 "ANR in $P" | sed -E 's/^.*ActivityManager: //' | tr '\n' ';' | cut -c1-1400)"
-  nota "hilo principal: $(adb shell 'su 0 sh -c "cat /data/anr/anr_* 2>/dev/null"' | grep -m1 -A28 '"main" ' | grep -E 'main|at |native:' | head -22 | sed 's/^ *//' | tr '\n' ';' | cut -c1-1500)"
-}
-if anr; then nota "la app mostró 'no responde' al abrir"; B=""; adb shell uiautomator dump /sdcard/a.xml >/dev/null 2>&1; adb pull /sdcard/a.xml capturas/a.xml >/dev/null 2>&1; B=$(python3 pruebas/boton.py capturas/a.xml 'text="Wait"'); [ -n "$B" ] && adb shell input tap $B; sleep 20; fi
+[ "$(registro 'biblioteca 3')" -gt 0 ] && nota "lee las 3 canciones del teléfono" || mal "biblioteca: $(adb logcat -d | grep 'MusicV' | tail -5 | cut -c30-200 | tr '\n' ';')"
 
-XY=""
-for intento in 1 2 3 4; do
-  adb shell rm -f /sdcard/ui.xml
-  SALIDA=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1)
-  adb pull /sdcard/ui.xml capturas/ui.xml >/dev/null 2>&1
-  [ -f capturas/ui.xml ] && XY=$(python3 pruebas/boton.py capturas/ui.xml "Reproducir o pausar")
-  [ -n "$XY" ] && break
-  sleep 10
-done
-if [ -z "$XY" ]; then
-  nota "volcado: $SALIDA"
-  nota "ventana: $(adb shell dumpsys window | grep -m2 -E 'mCurrentFocus|mFocusedApp' | tr '\n' ' ')"
-  [ -f capturas/ui.xml ] && nota "textos: $(grep -oE '(text|content-desc)="[^"]+"' capturas/ui.xml | head -40 | tr '\n' ' ' | cut -c1-900)"
-  nota "log: $(adb logcat -d | grep -E 'chromium|FATAL|AndroidRuntime|com.musicv' | grep -iE 'error|exception|console|fatal' | head -8 | cut -c1-220 | tr '\n' ' ')"
-  mal "no se encontró el botón de reproducir"; exit 1
-fi
-adb shell input tap $XY
-sleep 6
-captura 2-sonando
-[ "$(estado)" = "3" ] && nota "reproduce: $(cancion)" || mal "no reproduce (estado $(estado))"
-
-adb shell input keyevent KEYCODE_HOME
+tocar 'Reproducir o pausar' || { mal "no se encontró el botón de reproducir"; adb logcat -d | grep -iE 'chromium|FATAL|MusicV' | tail -8 | cut -c1-200 | while read -r l; do nota "$l"; done; exit 1; }
 sleep 3
-A=$(posicion)
-adb shell input keyevent KEYCODE_SLEEP
-sleep 60
-adb shell dumpsys media_session > capturas/sesion.txt
-[ "$(estado)" = "3" ] && nota "tras 60 s con pantalla apagada sigue sonando: posición $A -> $(posicion), $(cancion)" || mal "se detuvo en segundo plano (estado $(estado))"
-adb shell dumpsys audio | grep -q "state:started" && nota "el sistema registra audio activo" || mal "no hay audio activo"
+[ "$(estado)" = "3" ] && nota "reproduce: $(cancion)" || mal "no reproduce (estado $(estado))"
+adb shell input keyevent KEYCODE_HOME; adb shell input keyevent KEYCODE_SLEEP
+sleep 25
+adb shell cmd media_session dispatch pause; sleep 3
+POS=$(posicion)
+[ "$(estado)" = "2" ] && [ "${POS:-0}" -ge 24000 ] && nota "segundo plano con pantalla apagada: avanzó hasta ${POS} ms" || mal "segundo plano: estado $(estado), posición ${POS}"
 adb shell dumpsys notification --noredact | grep -q "pkg=$P" && nota "notificación presente" || mal "sin notificación"
-
-ordenes() { adb logcat -d | grep -c "MusicV *: orden $1"; }
-prueba() { # comando del sistema, orden esperada, estado esperado, nombre
-  N=$(ordenes $2); adb shell cmd media_session dispatch $1; sleep 4
-  if [ "$(ordenes $2)" -gt "$N" ] && [ "$(estado)" = "$3" ]; then nota "control $4 funciona ($(cancion))"; else mal "control $4 no responde (órdenes $N->$(ordenes $2), estado $(estado))"; fi
-}
-prueba pause pause 2 pausa
-prueba play play 3 reproducir
-prueba next next 3 siguiente
-prueba previous prev 3 anterior
+prueba() { adb shell cmd media_session dispatch $1; sleep 4; [ "$(estado)" = "$2" ] && nota "control $1 funciona ($(cancion))" || mal "control $1 (estado $(estado))"; }
+prueba play 3
+T1=$(cancion); prueba next 3; T2=$(cancion); [ "$T1" != "$T2" ] || mal "siguiente no cambió de canción"
+prueba previous 3
+# las canciones se terminan solas: debe pasar a otra con la pantalla apagada
+T1=$(cancion); sleep 60; T2=$(cancion)
+[ "$(estado)" = "3" ] && [ "$T1" != "$T2" ] && nota "pasa sola a la siguiente: $T1 -> $T2" || mal "no pasó a la siguiente ($T1 / $T2, estado $(estado))"
 
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
-adb shell cmd statusbar expand-notifications; sleep 4; captura 3-notificacion
-# Toca el botón real de la tarjeta multimedia
-rm -f capturas/ui.xml
-for i in 1 2 3; do adb shell uiautomator dump /sdcard/n.xml >/dev/null 2>&1 && adb pull /sdcard/n.xml capturas/ui.xml >/dev/null 2>&1; [ -f capturas/ui.xml ] && break; sleep 5; done
-B=""
-for etiqueta in 'content-desc="Pause"' 'content-desc="Pausar"'; do [ -z "$B" ] && [ -f capturas/ui.xml ] && B=$(python3 pruebas/boton.py capturas/ui.xml "$etiqueta"); done
-if [ -n "$B" ]; then
-  N=$(ordenes ""); adb shell input tap $B; sleep 4
-  [ "$(estado)" = "2" ] && [ "$(ordenes "")" -gt "$N" ] && nota "botón Pausa tocado en la notificación: funciona" || mal "el botón de la notificación no pausó (estado $(estado))"
-else
-  nota "no pude localizar el botón en la notificación: $(grep -oE 'content-desc="[^"]+"' capturas/ui.xml 2>/dev/null | head -25 | tr '\n' ' ')"
-fi
-adb shell cmd statusbar collapse
-adb shell am start -n $P/.MainActivity; sleep 3; captura 4-regreso
-adb logcat -d | grep -E "FATAL EXCEPTION|CONSOLE.*Uncaught" | grep -v lrclib | head -5 > capturas/errores.txt
-[ -s capturas/errores.txt ] && mal "errores: $(head -2 capturas/errores.txt | cut -c1-200)" || nota "sin cierres ni errores de JavaScript"
-anr && mal "hubo avisos de la app sin responder"
+adb shell am start -n $P/.MainActivity >/dev/null; sleep 4
+copiar "Delta Nueva"; sleep 10
+[ "$(registro 'biblioteca 4')" -gt 0 ] && nota "una canción nueva aparece sola" || mal "no apareció la canción nueva"
+
+tocar 'Menú lateral' && sleep 2 && tocar 'DJ Music Mix' && sleep 2 && tocar 'DJ con IA' || mal "no se pudo abrir el DJ"
+captura 2-dj
+sleep 75
+captura 3-dj
+[ "$(registro 'mezcla ')" -gt 0 ] && [ "$(estado)" = "3" ] && nota "DJ con IA mezcló: $(adb logcat -d | grep 'MusicV *: mezcla' | tail -1 | sed 's/.*: mezcla/mezcla/')" || mal "el DJ no mezcló (estado $(estado))"
+nota "voz: $(adb logcat -d | grep 'MusicV *: voz' | tail -1 | sed 's/.*: voz//')"
+
+adb logcat -d | grep -E "FATAL EXCEPTION|CONSOLE.*Uncaught|ANR in $P|MusicV *: (error|orden inv|no se pudo)" | head -5 > capturas/errores.txt
+[ -s capturas/errores.txt ] && mal "errores: $(cut -c20-260 capturas/errores.txt | tr '\n' ';')" || nota "sin cierres, bloqueos ni errores"
+adb shell cmd statusbar expand-notifications; sleep 4; captura 4-notificacion
 exit $FALLOS

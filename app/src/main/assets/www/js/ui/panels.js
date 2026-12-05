@@ -13,14 +13,21 @@
   const note = t => el('p', { className: 'note', textContent: t });
   const btn = (text, onclick, cls = '') => el('button', { className: 'btn ' + cls, textContent: text, onclick });
   const enqueue = id => { if (st.queue.includes(id)) return MV.toast('Ya está en la cola'); S.set({ queue: [...st.queue, id] }); MV.toast('Agregada a la cola'); };
-  const row = (t, type = 'Canción') => el('div', { className: 'item' }, el('img', { src: t.cover, alt: '' }),
+  const row = (t, type = 'Canción') => el('div', { className: 'item' }, el('img', { src: t.cover, alt: '', loading: 'lazy' }),
     el('div', { className: 'txt' }, el('b', { textContent: t.title }), el('small', { textContent: `${t.artist} · ${type}` })),
     btn('Reproducir', () => MV.engine.play(t.id)), btn('A la cola', () => enqueue(t.id)));
-  const rows = (ids, empty) => ids.length ? ids.map(id => row(S.track(id))) : [note(empty)];
+  const rows = (ids, empty) => ids.length ? paged(ids.map(S.track), row) : [note(empty)];
+  /* Las listas largas se muestran de 60 en 60 */
+  function paged(items, make) {
+    const box = el('div'), more = btn('Mostrar más', () => add());
+    let shown = 0;
+    const add = () => { items.slice(shown, shown + 60).forEach(x => box.insertBefore(make(x), more)); shown += 60; if (shown >= items.length) more.remove(); };
+    box.append(more); add(); return [box];
+  }
   const playList = ids => { if (!ids.length) return; S.set({ queue: [...ids] }); MV.engine.play(ids[0]); close(); };
   const group = key => [...new Set(st.tracks.map(t => t[key]))].map(name => {
     const list = st.tracks.filter(t => t[key] === name);
-    return el('div', { className: 'item' }, el('img', { src: list[0].cover, alt: '' }),
+    return el('div', { className: 'item' }, el('img', { src: list[0].cover, alt: '', loading: 'lazy' }),
       el('div', { className: 'txt' }, el('b', { textContent: name }), el('small', { textContent: `${key === 'album' ? 'Álbum' : 'Artista'} · ${list.length} canciones` })),
       btn('Ver', () => open(name, list.map(t => row(t)))), btn('Reproducir', () => playList(list.map(t => t.id))));
   });
@@ -43,8 +50,8 @@
       if (!b.classList.contains('sure')) { b.classList.add('sure'); b.append(' ¿Eliminar?'); clearTimeout(b._h); b._h = setTimeout(() => { b.classList.remove('sure'); b.replaceChildren(); MV.icon(b, 'trash'); }, 3000); return; }
       if (await MV.library.remove(t.id)) { MV.toast(`«${t.title}» eliminada de Mi música`); again(); }
     }; return b; };
-  const libRow = (t, again) => el('div', { className: 'item' }, el('img', { src: t.cover, alt: '' }),
-    el('div', { className: 'txt' }, el('b', { textContent: t.title }), el('small', { textContent: `${t.artist}${t.isVideo ? ' · con video' : ''}${t.local ? '' : ' · demostración'}` })),
+  const libRow = (t, again) => el('div', { className: 'item' }, el('img', { src: t.cover, alt: '', loading: 'lazy' }),
+    el('div', { className: 'txt' }, el('b', { textContent: t.title }), el('small', { textContent: t.artist })),
     btn('Reproducir', () => MV.engine.play(t.id)), btn('A la cola', () => enqueue(t.id)), trashBtn(t, again));
 
   function library(tab = 'Mi música', q = '') {
@@ -54,7 +61,7 @@
         const list = el('div'), count = el('p', { className: 'note' });
         let fill = () => { const f = input.value.trim().toLowerCase(), items = st.tracks.filter(t => !f || `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(f));
           count.textContent = `${st.tracks.length} canciones en tu biblioteca` + (f ? ` · ${items.length} coinciden` : '');
-          list.replaceChildren(...(items.length ? items.map(t => libRow(t, () => library('Mi música', input.value))) : [note('Ninguna canción coincide.')])); };
+          list.replaceChildren(...(items.length ? paged(items, t => libRow(t, () => library('Mi música', input.value))) : [note('Ninguna canción coincide.')])); };
         const input = el('input', { className: 'field', type: 'search', placeholder: 'Buscar canción o artista', value: q, oninput: fill });
         const artists = [...new Set(st.tracks.map(t => t.artist))].filter(a => !/desconocido/i.test(a)).sort();
         const chips = el('div', { className: 'row' }, artists.slice(0, 12).map(a => btn(a, () => { input.value = a; fill(); })));
@@ -63,9 +70,9 @@
         const fill0 = fill; fill = () => { fill0(); const f = input.value.trim().toLowerCase(), hit = artists.find(a => f && a.toLowerCase() === f) || (f.length > 2 ? artists.find(a => a.toLowerCase().includes(f)) : null), ids = (hit ? st.tracks.filter(t => t.artist === hit) : st.tracks.filter(t => !f || `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(f))).map(t => t.id);
           head.replaceChildren(...(ids.length ? [btn(hit ? `Reproducir todo de ${hit} (${ids.length})` : `Reproducir todo (${ids.length})`, () => playAll(ids), 'on'), btn('Aleatorio', () => playAll(ids, true))] : [])); };
         input.oninput = fill; fill();
-        return [el('div', { className: 'row' }, btn('Agregar música o videos', () => $('#fileMusic').click(), 'on'), !window.AndroidBridge && btn('Salida de audio', output),
-          st.hidden.length ? btn('Restaurar demostración', () => { MV.library.restoreDemos(); setTimeout(() => library('Mi música'), 200); }) : null),
-          note('Tu biblioteca completa. El tachito elimina la canción de MusicV (tus archivos originales no se tocan). MusicV solo accede a los archivos que tú selecciones.'), chips, head, input, count, list];
+        return [el('div', { className: 'row' }, btn('Buscar música nueva', () => { MV.library.load(); library(); }, 'on'),
+          st.hidden.length ? btn('Restaurar ocultas', () => { MV.library.restore(); library(); }) : null),
+          note('La música de tu teléfono aparece sola. El tachito la quita de MusicV sin borrar el archivo.'), chips, head, input, count, list];
       },
       Favoritos: () => rows(st.favorites, 'Toca el corazón del reproductor para guardar canciones aquí.'),
       Playlists: () => [el('div', { className: 'row' }, btn('Nueva playlist', () => newPlaylist())), ...(st.playlists.length ? st.playlists.map(playlistRow) : [note('Aún no hay playlists.')])],
@@ -80,19 +87,19 @@
     input.oninput = () => {
       const q = input.value.trim().toLowerCase(), has = s => s.toLowerCase().includes(q);
       if (!q) return out.replaceChildren();
-      const hits = [...st.tracks.filter(t => has(t.title)).map(t => row(t)),
+      const hits = [...st.tracks.filter(t => has(t.title)).slice(0, 40).map(t => row(t)),
         ...group('artist').filter(n => has(n.querySelector('b').textContent)),
         ...group('album').filter(n => has(n.querySelector('b').textContent)),
         ...st.playlists.filter(p => has(p.name)).map(playlistRow)];
-      out.replaceChildren(...(hits.length ? hits : [note('Sin resultados en tu biblioteca.')]));
+      out.replaceChildren(...(hits.length ? hits.slice(0, 60) : [note('Sin resultados en tu biblioteca.')]));
     };
     open('Buscar', input, out); input.focus();
   }
   function explore() {
-    const c = S.current();
+    const c = S.current(); if (!c) return;
     const related = st.tracks.filter(t => t.id !== c.id && (t.artist === c.artist || t.album === c.album));
     const unheard = st.tracks.filter(t => !st.history.includes(t.id)).slice(0, 4);
-    open('Explorar', note(`Relacionado con «${c.title}» (mismo artista o álbum)`), related.length ? related.map(t => row(t)) : note('Nada relacionado todavía.'),
+    open('Explorar', note(`Relacionado con «${c.title}» (mismo artista o álbum)`), related.length ? related.slice(0, 20).map(t => row(t)) : note('Nada relacionado todavía.'),
       note('Sin escuchar'), unheard.length ? unheard.map(t => row(t)) : note('Ya escuchaste todo.'), note('Álbumes'), group('album'), note('Artistas'), group('artist'),
       st.playlists.length ? [note('Playlists'), ...st.playlists.map(playlistRow)] : null);
   }
@@ -107,39 +114,6 @@
           oninput: e => { const v = [...st.eq]; v[i] = +e.target.value; out.textContent = v[i] + ' dB'; MV.engine.eq(v); } }), out);
       }), btn('Restablecer', () => { MV.engine.eq([0, 0, 0, 0, 0]); eq(); }));
     sheet.querySelectorAll('input[type=range]').forEach(r => { const paint = () => r.style.setProperty('--p', (+r.value + 12) / 24 * 100 + '%'); paint(); r.addEventListener('input', paint); });
-  }
-
-  /* Actividad de reproducción: lista chica que sube con las fuentes de música */
-  const SRC = [['apple', 'Apple Music', '#fa243c', 'A', 'https://music.apple.com'], ['spotify', 'Spotify', '#1db954', 'S', 'https://open.spotify.com'], ['youtube', 'YouTube Music', '#ff0033', 'Y', 'https://music.youtube.com']];
-  function sources(anchor) {
-    const pop = $('#srcPop'), t = S.current(), sv = st.services || {};
-    if (!pop.hidden) { pop.hidden = true; return; }
-    const go = k => { pop.hidden = true; const x = SRC.find(v => v[0] === k); window.open(x[4], '_blank', 'noopener'); MV.toast(`Abriendo ${x[1]}`); };
-    pop.replaceChildren(
-      el('button', { className: 'src', onclick: () => { pop.hidden = true; library(); } }, el('img', { src: t.cover, alt: '' }), el('div', { className: 'nm' }, el('b', { textContent: 'MusicV' }), el('small', { textContent: `${t.title} · ${t.artist}` })), el('span', { className: 'ok', textContent: '✓' })),
-      ...SRC.map(([k, name, color, ch]) => el('button', { className: 'src', onclick: () => go(k) },
-        el('span', { className: 'dot', style: `background:${color}`, textContent: ch }), el('div', { className: 'nm' }, el('b', { textContent: name })), el('span', { className: 'chip', textContent: 'Abrir' }))));
-    pop.hidden = false;
-    const r = anchor.getBoundingClientRect(), h = pop.offsetHeight;
-    pop.style.left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.left - 20)) + 'px'; pop.style.top = Math.max(8, r.top - h - 10) + 'px';
-  }
-  function online() {
-    open('Música en línea', note(navigator.onLine ? 'Estado: tu equipo tiene conexión a internet.' : 'Estado: sin conexión a internet.'),
-      note('Todavía no hay ninguna fuente de música en línea conectada, así que no se muestra catálogo. Falta elegir una cuya licencia permita reproducir dentro de MusicV.'));
-  }
-  async function output() {
-    const list = el('div');
-    open('Salida de audio', list);
-    if (!MV.engine.canPickOutput() || !navigator.mediaDevices?.enumerateDevices)
-      return list.append(note('Este navegador no permite elegir la salida. Se usa la salida predeterminada del sistema.'));
-    const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput');
-    const named = devices.filter(d => d.label);
-    named.forEach(d => list.append(el('div', { className: 'item' }, el('div', { className: 'txt' }, el('b', { textContent: d.label })),
-      btn(d.deviceId === (MV.engine.sinkId || 'default') ? 'Seleccionado' : 'Usar', async () => { try { await MV.engine.setOutput(d.deviceId === 'default' ? '' : d.deviceId); output(); } catch { MV.toast('No se pudo cambiar la salida'); } }))));
-    if (!named.length) list.append(note('Salida actual: la predeterminada del sistema. El navegador no muestra los nombres de los dispositivos sin tu permiso.'),
-      navigator.mediaDevices.selectAudioOutput ? btn('Elegir dispositivo', async () => { try { const d = await navigator.mediaDevices.selectAudioOutput(); await MV.engine.setOutput(d.deviceId); MV.toast('Salida: ' + d.label); } catch { MV.toast('No se cambió la salida'); } })
-        : btn('Permitir ver dispositivos', async () => { try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); output(); } catch { MV.toast('Permiso no concedido'); } }),
-      note('El segundo botón puede pedir permiso de micrófono: es la forma en que el navegador autoriza ver los nombres. No se graba nada.'));
   }
 
   function authForm(mode = 'register') {
@@ -192,7 +166,7 @@
     open('Apariencia', note('Elige cómo se ve MusicV. Los colores y el resplandor salen de la portada de cada canción.'), grid,
       el('div', { className: 'row' }, btn('Fondo casi nítido (7 %)', () => preset(7), st.fx.bg <= 10 ? 'on' : ''), btn('Fondo totalmente desenfocado (como antes)', () => preset(40), st.fx.bg === 40 ? 'on' : '')),
       el('div', { className: 'band' }, el('span', { textContent: 'Desenfoque del fondo' }), bg, out),
-      note('El desenfoque se aplica a la portada del fondo. Si la canción tiene video, el video siempre se ve nítido detrás.'),
+      note('El desenfoque se aplica a la portada del fondo.'),
       fxSlider('Oscuridad del vidrio', 'glass', 85), colorSection());
   }
   function colorSection() {
@@ -207,14 +181,14 @@
       el('div', { className: 'row' }, btn('Restablecer como antes', () => { set({ edge: 100, ui: 90, artColors: true, bg: 7, ambient: true }); MV.background.refresh(); appearance(); })));
   }
   function effects() {
-    open('Efectos visuales', fxSlider('Desenfoque', 'blur', 40), fxSlider('Reflejos', 'shine', 40), fxSlider('Intensidad Glass', 'glass', 85),
+    open('Efectos visuales', fxSlider('Reflejos', 'shine', 40), fxSlider('Intensidad Glass', 'glass', 85),
       el('div', { className: 'row' }, fxToggle('Animaciones', 'anim', effects)));
   }
   const dj = () => MV.dj(open);
   const info = () => open('Información', el('div', { className: 'row' }, el('img', { src: 'assets/logo.svg', width: 72, height: 72, alt: 'Logotipo MusicV' }), el('h2', { textContent: 'MusicV' })),
-    note('Versión 0.6.0 · Android.'), note('Audio, portadas y videos de demostración generados para este proyecto. Iconos propios.'));
+    note('Versión 0.7.0 · Android.'), note('MusicV no usa internet. Reproduce la música de tu teléfono. Iconos propios.'));
   const quit = () => open('Cerrar', note('¿Cerrar MusicV?'), el('div', { className: 'row' }, btn('Cerrar la aplicación', () => {
-    MV.engine.audio.pause(); if (window.AndroidBridge) return AndroidBridge.exit(); window.close(); setTimeout(() => open('Cerrar', note('La música se detuvo. El navegador no permite cerrar esta pestaña desde la página: ciérrala con Ctrl + W.')), 300);
+    AndroidBridge.exit();
   }), btn('Cancelar', close)), note('Para cerrar sesión entra en Perfil.'));
 
   function popup(anchor, items) {
@@ -231,15 +205,15 @@
   const sleepMenu = a => popup(a, [...[15, 30, 45, 60, 90].map(m => [`Apagar en ${m} min`, () => MV.sleep.set(m)]), ...(st.sleepAt ? [['Cancelar temporizador', () => MV.sleep.set(0)]] : [])]);
   const trackMenu = (a, id) => popup(a, [['Reproducir', () => MV.engine.play(id)], ['Quitar de la cola', () => { if (st.queue.length > 1) { const was = st.currentId === id; if (was) MV.engine.next(); S.set({ queue: st.queue.filter(x => x !== id) }); } }], ['Eliminar de Mi música', async () => { if (await MV.library.remove(id)) MV.toast('Eliminada de Mi música'); }]]);
 
-  const details = () => { const t = S.current(); open('Información de la canción', row(t), note(`Álbum: ${t.album}`), note(`Duración: ${MV.time(st.duration)}`), note(`Fuente: ${t.local ? 'archivo de tu equipo' : 'demostración'}`), note(`Videoclip: ${t.video || t.videoBlob ? 'sí' : 'no'}`)); };
+  const details = () => { const t = S.current(); if (t) open('Información de la canción', row(t), note(`Álbum: ${t.album}`), note(`Duración: ${MV.time(st.duration)}`), note('Fuente: archivo de tu teléfono')); };
   function songMenu(a) {
-    const t = S.current(), of = key => open(t[key], st.tracks.filter(x => x[key] === t[key]).map(x => row(x)));
+    const t = S.current(); if (!t) return;
+    const of = key => open(t[key], st.tracks.filter(x => x[key] === t[key]).map(x => row(x)));
     popup(a, [
       ['Agregar a playlist', () => st.playlists.length ? open('Agregar a playlist', st.playlists.map(p => el('div', { className: 'row' }, btn(p.name, () => {
         if (!p.ids.includes(t.id)) p.ids.push(t.id); S.set({ playlists: [...st.playlists] }); close(); MV.toast('Agregada a ' + p.name); }))), btn('Nueva playlist', () => newPlaylist(t.id))) : newPlaylist(t.id)],
       ...(st.queue.includes(t.id) ? [] : [['Agregar a la cola', () => enqueue(t.id)]]),
       ['Ver álbum', () => of('album')], ['Ver artista', () => of('artist')], ['Ver información', details],
-      ['Asignar videoclip propio', () => pickFile('video/*', async f => { t.videoBlob = f; await MV.library.update(t); MV.background.refresh(); })],
       ...(st.queue.length > 1 && st.queue.includes(t.id) ? [['Quitar de la cola', () => { const was = st.playing; MV.engine.next(); S.set({ queue: st.queue.filter(x => x !== t.id) }); if (!was) MV.engine.audio.pause(); }]] : [])
     ]);
   }
@@ -247,21 +221,16 @@
   MV.panels = {
     sleepMenu, trackMenu, library, account, close,
     init() {
-      const acts = { add: () => $('#fileMusic').click(), profile: account, search, explore, eq, lib: () => library(), look: appearance, dj, fx: effects, info, quit };
-      const side = $('#side'), items = [['play', 'Mi música', 'lib'], ['plus', 'Agregar música', 'add'], ['target', 'Apariencia', 'look'], ['shuffle', 'DJ Music Mix', 'dj'], ['sliders', 'Efectos visuales', 'fx'], ['sliders', 'Ecualizador', 'eq'], ['search', 'Buscar', 'search'], 'hr', ['user', 'Perfil y cuenta', 'profile'], ['bubble', 'Información', 'info'], ['dots', 'Cerrar MusicV', 'quit']];
+      const acts = { add: () => { MV.library.load(); MV.toast('Biblioteca actualizada'); }, profile: account, search, explore, eq, lib: () => library(), look: appearance, dj, fx: effects, info, quit };
+      const side = $('#side'), items = [['play', 'Mi música', 'lib'], ['refresh', 'Buscar música nueva', 'add'], ['target', 'Apariencia', 'look'], ['shuffle', 'DJ Music Mix', 'dj'], ['sliders', 'Efectos visuales', 'fx'], ['sliders', 'Ecualizador', 'eq'], ['search', 'Buscar', 'search'], 'hr', ['user', 'Perfil y cuenta', 'profile'], ['bubble', 'Información', 'info'], ['dots', 'Cerrar MusicV', 'quit']];
       const who = el('div', { className: 'who' }); side.append(who);
       items.forEach(i => { if (i === 'hr') return side.append(el('hr')); const b = el('button', { onclick: () => { document.body.classList.remove('side'); acts[i[2]](b); } }, el('span'), i[1]); MV.icon(b.firstChild, i[0]); side.append(b); });
       const refreshWho = () => who.textContent = MV.account.user ? `Sesión: ${MV.account.user.name}` : 'Sin cuenta · regístrate en Perfil'; refreshWho(); S.on((s2, c) => 'session' in c && refreshWho());
       $('#sideTab').onclick = e => { e.stopPropagation(); document.body.classList.toggle('side'); };
-      document.addEventListener('click', e => { if (!e.target.closest('#side')) document.body.classList.remove('side'); if (!e.target.closest('#srcPop,#activity,#nActivity')) $('#srcPop').hidden = true; });
-      const clock = () => { const d = new Date(); $('#stClock').textContent = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + '  ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
-      clock(); setInterval(clock, 15000);
-      navigator.getBattery?.().then(bat => { const u = () => { $('#stBatt').hidden = false; $('#stBatt b').style.width = Math.round(bat.level * 100) + '%'; $('#stBatt>span').textContent = Math.round(bat.level * 100) + '%'; }; u(); bat.onlevelchange = u; bat.onchargingchange = u; }).catch(() => {});
+      document.addEventListener('click', e => { if (!e.target.closest('#side')) document.body.classList.remove('side'); });
       document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => acts[b.dataset.act](b));
       $('#more').onclick = e => songMenu(e.currentTarget);
-      for (const id of ['#activity', '#nActivity']) { const n = $(id); n.onclick = e => { e.stopPropagation(); sources(n); }; n.tabIndex = 0; n.setAttribute('role', 'button'); n.removeAttribute('aria-hidden'); n.style.cursor = 'pointer'; }
       $('#thumb').onclick = details;
-      $('#fileMusic').onchange = async e => { const ids = await MV.library.import([...e.target.files]); e.target.value = ''; MV.toast(ids.length ? `${ids.length} canción(es) agregada(s)` : 'No se agregaron canciones nuevas'); if (ids.length) { close(); MV.engine.play(ids[0]); } };
       overlay.onclick = e => { if (e.target === overlay) close(); };
       addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && !pop._anchor.contains(e.target)) pop.hidden = true; });
       addEventListener('keydown', e => {

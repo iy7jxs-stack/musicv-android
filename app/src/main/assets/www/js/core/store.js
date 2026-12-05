@@ -1,8 +1,8 @@
 /* Estado global único. Toda la interfaz se dibuja a partir de aquí. */
 (() => {
-  const KEY = 'musicv.v1';
+  const KEY = 'musicv.v2';
   const defaults = { volume: 80, muted: false, repeat: 'off', shuffle: false, favorites: [], history: [], playlists: [],
-    eq: [0, 0, 0, 0, 0], profile: { name: '', bio: '', photo: '' }, fx: { blur: 22, glass: 46, shine: 18, anim: true, ambient: true, bg: 7 }, skin: 'main', hidden: [], session: null, aiStyle: 'club' };
+    eq: [0, 0, 0, 0, 0], profile: { name: '', bio: '', photo: '' }, fx: { blur: 22, glass: 46, shine: 18, anim: true, ambient: true, bg: 7 }, skin: 'main', hidden: [], session: null, aiStyle: 'club', djVoice: true, fade: 8, energy: 0 };
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const state = { ...defaults, ...saved, tracks: [], queue: [], currentId: null, playing: false, time: 0, duration: 0 };

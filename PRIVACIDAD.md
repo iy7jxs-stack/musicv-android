@@ -2,11 +2,9 @@
 
 Fecha: 5 de diciembre de 2026. Responsable: [TU NOMBRE]. Contacto: [TU CORREO].
 
-- **Tu música y videos** se leen solo cuando los eliges y se guardan en tu teléfono. No se suben a ningún servidor.
-- **Cuenta:** nombre, correo y contraseña (cifrada) se guardan solo en tu teléfono. MusicV no los recibe.
-- **Letras:** si una canción no tiene letra, la app consulta lrclib.net enviando título, artista, álbum y duración.
-  Ese servicio recibe además tu dirección IP, como cualquier sitio web.
-- **Enlaces externos** (Apple Music, Spotify, YouTube Music) se abren fuera de la app y siguen sus propias políticas.
+- **Tu música** se lee del teléfono con tu permiso y no sale de él. La app no tiene permiso de internet.
+- **Cuenta:** nombre, correo y contraseña (cifrada) se guardan solo en tu teléfono.
+- **Voz del DJ:** usa el motor de voz instalado en tu teléfono, que sigue su propia política.
 - **Sin publicidad ni analítica.**
 - **Borrar tus datos:** desinstala la app o borra su almacenamiento en los ajustes de Android.
-- **Permisos:** internet, notificaciones, servicio de reproducción y mantener el procesador activo mientras suena.
+- **Permisos:** leer audios, notificaciones, servicio de reproducción y mantener el procesador activo mientras suena.
