@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Instala el APK final y comprueba: permiso, biblioteca, segundo plano, controles, descargas nuevas y DJ.
 P=com.musicv.app
+adb() { timeout 90 command adb "$@"; }   # nada de esperar para siempre si el emulador se cuelga
 mkdir -p capturas /tmp/mus
 FALLOS=0
 nota() { echo "::notice title=prueba::$*"; }
@@ -48,8 +49,9 @@ captura 0c-permiso-previo
 tocar 'Permitir acceso' && nota "después del perfil aparece la pantalla de permiso" || mal "no apareció la pantalla de permiso tras crear el perfil"
 sleep 3
 adb shell dumpsys window | grep -q "GrantPermissionsActivity" && nota "Android pide el permiso" || mal "no apareció la petición de permiso"
-tocar 'text="Allow"' || mal "no se pudo aceptar el permiso"
+tocar 'text="Allow"' && nota "permiso aceptado" || mal "no se pudo aceptar el permiso"
 sleep 3; volcado && XY=$(python3 pruebas/boton.py capturas/ui.xml 'text="Allow"') && [ -n "$XY" ] && adb shell input tap $XY; sleep 8
+nota "dispositivos: $(adb devices | tail -n +2 | tr '\n' ' ')"
 captura 1-inicio
 [ "$(registro 'biblioteca 3')" -gt 0 ] && nota "lee las 3 canciones del teléfono" || mal "biblioteca: $(adb logcat -d | grep 'MusicV' | tail -5 | cut -c30-200 | tr '\n' ';')"
 
