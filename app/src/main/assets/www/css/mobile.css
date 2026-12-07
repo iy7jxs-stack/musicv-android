@@ -189,7 +189,7 @@ body[data-skin=s5] #artistCard{display:block;position:fixed;left:10px;right:10px
   backdrop-filter:blur(22px) saturate(1.7) brightness(1.05);-webkit-backdrop-filter:blur(22px) saturate(1.7) brightness(1.05);
 }
 /* Borde brillante que recorre el vidrio (reflejo en diagonal) */
-:is(#tabs,#player,#side,#pop,#sheet,#volPop,#toast,#bigCard,#lyBar,.gCard,.round,.sBar,.card).glass::after{
+:is(#tabs,#player,#side,#pop,#sheet,#volPop,#toast,#bigCard,#lyBar,.gCard,.round,.sBar).glass::after{
   content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
   background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(255,255,255,.1) 28%,rgba(255,255,255,.03) 62%,rgba(255,255,255,.55));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
@@ -265,3 +265,7 @@ body.lite .glass{background-color:rgba(24,24,30,.7)}
 body.gated>*:not(#gate){visibility:hidden}
 body.lite .glass{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.1)}
 body.lite .gLogo{box-shadow:none}
+
+.card.glass{border-color:rgba(255,255,255,.34)}
+body.lite .glass::after{display:none}
+body.lite .glass{border-color:rgba(255,255,255,.3)}
