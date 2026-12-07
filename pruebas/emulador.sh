@@ -30,6 +30,7 @@ sleep 12
 captura 0-perfil
 nota "actividad: $(adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity' | cut -c1-160)"
 adb logcat -d | grep -E -A14 'FATAL EXCEPTION' | head -30 | cut -c1-200 | while read -r l; do nota "fatal: $l"; done
+adb logcat -d | grep -B14 'Force finishing activity com.musicv' | grep -v uiautomator | cut -c1-230 | while read -r l; do nota "antes: $l"; done
 adb logcat -d | grep -E 'MusicV|chromium.*(ERROR|Uncaught)|Force finishing|has died|Process com.musicv' | grep -v uiautomator | tail -12 | cut -c1-220 | while read -r l; do nota "log: $l"; done
 campo() { # n texto: toca el campo número n y escribe
   volcado; XY=$(python3 pruebas/campos.py capturas/ui.xml "$1"); [ -n "$XY" ] || return 1
