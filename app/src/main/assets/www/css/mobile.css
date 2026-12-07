@@ -185,7 +185,7 @@ body[data-skin=s5] #artistCard{display:block;position:fixed;left:10px;right:10px
   border:1px solid rgba(255,255,255,.14);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.1),inset 1px 0 0 rgba(255,255,255,.16),inset 0 0 26px rgba(255,255,255,.05),0 14px 34px rgba(0,0,0,.45),0 0 26px rgba(var(--amb),.2);
 }
-:is(#tabs,#player,#side,#pop,#sheet,#volPop,#toast,#bigCard,#lyBar,.gCard,.round,.sBar,#nowCard,#artistCard,#npCard).glass{
+:is(#tabs,#player,#side,#pop,#sheet,#volPop,#toast,#bigCard,#lyBar,.round,.sBar,#nowCard,#artistCard,#npCard).glass{
   backdrop-filter:blur(22px) saturate(1.7) brightness(1.05);-webkit-backdrop-filter:blur(22px) saturate(1.7) brightness(1.05);
 }
 /* Borde brillante que recorre el vidrio (reflejo en diagonal) */
@@ -243,8 +243,8 @@ body.npFull #player.glass::after{display:none}
 /* Bienvenida: perfil y permiso antes de entrar */
 #gate{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:calc(var(--top) + 18px) 18px calc(var(--bottom) + 18px);overflow:auto;
   background:radial-gradient(120% 70% at 50% 0%,rgba(192,192,192,.28),transparent 60%),radial-gradient(90% 60% at 100% 100%,rgba(120,150,255,.16),transparent 60%),#050507}
-.gCard{width:min(380px,100%);border-radius:30px;padding:26px 22px 22px;display:flex;flex-direction:column;gap:10px;text-align:center;--glass:.5}
-.gLogo{width:104px;height:104px;border-radius:26px;margin:0 auto 4px;box-shadow:0 12px 34px rgba(0,0,0,.6),0 0 40px rgba(var(--amb),.25)}
+.gCard{background-color:rgba(26,26,32,.82);width:min(380px,100%);border-radius:30px;padding:26px 22px 22px;display:flex;flex-direction:column;gap:10px;text-align:center;--glass:.5}
+.gLogo{width:104px;height:104px;border-radius:26px;margin:0 auto 4px;box-shadow:0 8px 20px rgba(0,0,0,.5)}
 .gCard h1{font-size:24px;font-weight:800}.gSub{font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.72)}
 .gField{width:100%;height:48px;border-radius:14px;padding:0 14px;font-size:16px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.18);color:#fff;outline:0}
 .gField:focus{border-color:rgba(255,255,255,.7)}
