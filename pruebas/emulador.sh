@@ -47,7 +47,7 @@ campo() { # n texto: toca el campo número n y escribe
   volcado; XY=$(python3 pruebas/campos.py capturas/ui.xml "$1"); [ -n "$XY" ] || return 1
   adb shell input tap $XY; sleep 1; adb shell input text "$2"; sleep 1
 }
-campo 0 Tester && campo 1 test@musicv.app && campo 2 Clave1234 && campo 3 Clave1234 || mal "no se pudo llenar el perfil: $(grep -oE 'class="[^"]+"' capturas/ui.xml | sort | uniq -c | tr '\n' ' ')"
+campo 0 Tester && for v in test@musicv.app Clave1234 Clave1234; do adb shell input keyevent KEYCODE_TAB; sleep 1; adb shell input text "$v"; sleep 1; done || mal "no se pudo llenar el perfil"
 captura 0b-perfil-lleno
 adb shell input keyevent KEYCODE_ENTER; sleep 4
 captura 0c-permiso-previo
