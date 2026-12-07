@@ -12,8 +12,11 @@ posicion() { sesion | grep -o "position=[0-9]*" | head -1 | cut -d= -f2; }
 captura() { adb exec-out screencap -p > "capturas/$1.png"; }
 registro() { adb logcat -d | grep -c "MusicV *: $1"; }
 volcado() { rm -f capturas/ui.xml; adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml capturas/ui.xml >/dev/null 2>&1; [ -f capturas/ui.xml ]; }
+quitar_avisos() { # cierra avisos del sistema que tapan la app (el emulador de CI es lento y a veces muestra «no responde»)
+  for t in "Wait" "Got it"; do XY=$(python3 pruebas/boton.py capturas/ui.xml "text=\"$t\""); [ -n "$XY" ] && { adb shell input tap $XY; sleep 2; }; done
+}
 tocar() { # etiqueta: toca el elemento cuyo texto la contiene
-  for i in 1 2 3 4; do volcado && XY=$(python3 pruebas/boton.py capturas/ui.xml "$1") && [ -n "$XY" ] && { adb shell input tap $XY; return 0; }; sleep 5; done
+  for i in 1 2 3 4 5 6; do volcado && quitar_avisos; volcado && XY=$(python3 pruebas/boton.py capturas/ui.xml "$1") && [ -n "$XY" ] && { adb shell input tap $XY; return 0; }; sleep 5; done
   nota "en pantalla: $(grep -oE '(text|content-desc)="[^"]+"' capturas/ui.xml 2>/dev/null | head -30 | tr '\n' ' ' | cut -c1-700)"; return 1
 }
 copiar() { adb push "/tmp/mus/$1.wav" "/sdcard/Music/$1.wav" >/dev/null && adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Music/$(printf '%s' "$1" | sed 's/ /%20/g').wav" >/dev/null; }
@@ -28,7 +31,7 @@ adb shell content call --uri content://media --method scan_volume --arg external
 adb shell am start -W -n $P/.MainActivity >/dev/null
 sleep 12
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q com.musicv.app || { nota "la app no estaba al frente; se vuelve a abrir"; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; }
-tocar 'text="Got it"' >/dev/null 2>&1; sleep 2   # aviso de Android la primera vez que una app va a pantalla completa
+volcado && quitar_avisos; adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q com.musicv.app || adb shell am start -n $P/.MainActivity >/dev/null; sleep 4
 captura 0-perfil
 volcado && nota "textos: $(grep -oE ' text="[^"]+"' capturas/ui.xml | sed 's/ text=//' | tr '\n' ' ' | tail -c 1500)"
 adb logcat -b crash -d | tail -25 | cut -c1-230 | while read -r l; do nota "crash: $l"; done
