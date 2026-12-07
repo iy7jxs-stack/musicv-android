@@ -56,14 +56,21 @@
   };
 })();
 
-/* Si los primeros cuadros tardan demasiado (teléfono muy justo o emulador sin GPU), se pasa al vidrio ligero para que nada se trabe */
+/* El vidrio con desenfoque en vivo es lo más pesado de dibujar. Se empieza en modo ligero (mismo brillo y bordes, sin desenfoque)
+   y solo se activa el desenfoque si el equipo parece potente y, ya dentro de la app, dibuja fluido. Emuladores y equipos justos se quedan ligeros. */
 (() => {
-  let last = 0, slow = 0, n = 0;
-  const frame = t => {
-    if (last && t - last > 90) slow++;
-    last = t;
-    if (slow >= 4) { document.body.classList.add('lite'); return; }
-    if (++n < 90) requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+  const ua = navigator.userAgent, weak = /sdk_gphone|emulator|generic_x86|Android SDK/i.test(ua) || (navigator.hardwareConcurrency || 4) < 6;
+  if (weak) return;
+  const wait = setInterval(() => {
+    if (!document.querySelector('#gate').hidden) return;
+    clearInterval(wait);
+    let last = 0, slow = 0, n = 0;
+    const frame = t => {
+      if (last && t - last > 40) slow++;
+      last = t;
+      if (slow >= 3) return;                                   // va justo: se queda ligero
+      if (++n < 40) requestAnimationFrame(frame); else document.body.classList.remove('lite');
+    };
+    requestAnimationFrame(frame);
+  }, 400);
 })();
