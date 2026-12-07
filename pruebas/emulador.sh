@@ -25,7 +25,7 @@ copiar() { adb push "/tmp/mus/$1.wav" "/sdcard/Music/$1.wav" >/dev/null && adb s
 python3 pruebas/canciones.py /tmp/mus
 adb shell settings put global hide_error_dialogs 1
 sleep 90
-adb install -r MusicV.apk || { mal "no se pudo instalar"; exit 1; }
+timeout 400 command adb install -r MusicV.apk || { mal "no se pudo instalar"; exit 1; }
 adb logcat -c
 for c in "Alfa Uno" "Beta Dos" "Gamma Tres"; do copiar "$c"; done
 adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
