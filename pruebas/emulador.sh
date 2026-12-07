@@ -27,10 +27,10 @@ for c in "Alfa Uno" "Beta Dos" "Gamma Tres"; do copiar "$c"; done
 adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
 adb shell am start -W -n $P/.MainActivity >/dev/null
 sleep 12
-tocar 'text="Got it"' >/dev/null 2>&1; sleep 2   # aviso de Android la primera vez que una app va a pantalla completa
 captura 0-perfil
 nota "actividad: $(adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity' | cut -c1-160)"
-adb logcat -d | grep -E 'AndroidRuntime|FATAL|Process: com.musicv|MusicV *:|ActivityManager: (Process|Start proc).*musicv|died' | tail -15 | cut -c1-220 | while read -r l; do nota "log: $l"; done
+adb logcat -d | grep -E -A14 'FATAL EXCEPTION' | head -30 | cut -c1-200 | while read -r l; do nota "fatal: $l"; done
+adb logcat -d | grep -E 'MusicV|chromium.*(ERROR|Uncaught)|Force finishing|has died|Process com.musicv' | grep -v uiautomator | tail -12 | cut -c1-220 | while read -r l; do nota "log: $l"; done
 campo() { # n texto: toca el campo número n y escribe
   volcado; XY=$(python3 pruebas/campos.py capturas/ui.xml "$1"); [ -n "$XY" ] || return 1
   adb shell input tap $XY; sleep 1; adb shell input text "$2"; sleep 1
