@@ -33,16 +33,6 @@ sleep 12
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q com.musicv.app || { nota "la app no estaba al frente; se vuelve a abrir"; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; }
 volcado && quitar_avisos; adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q com.musicv.app || adb shell am start -n $P/.MainActivity >/dev/null; sleep 4
 captura 0-perfil
-volcado && nota "textos: $(grep -oE ' text="[^"]+"' capturas/ui.xml | sed 's/ text=//' | tr '\n' ' ' | tail -c 1500)"
-adb root >/dev/null 2>&1; sleep 3
-adb shell 'f=$(ls /data/anr/anr_* | tail -1); awk "/^\"main\"/{p=1} p{print} /^$/{if(p)exit}" $f | head -40' 2>&1 | cut -c1-170 | sed 's/^/anr| /' | tr '\n' '~' | fold -w 900 | while read -r l; do nota "anr: $l"; done
-adb logcat -b crash -d | tail -25 | cut -c1-230 | while read -r l; do nota "crash: $l"; done
-adb logcat -d | grep -E "Force finishing|Process com.musicv|has died|ANR|am_crash|am_proc_died|Fatal signal|Abort message" | cut -c1-230 | tail -8 | while read -r l; do nota "muerte: $l"; done
-adb logcat -d | grep -E 'CONSOLE' | grep -v "gate:" | tail -8 | cut -c1-250 | while read -r l; do nota "consola: $l"; done
-nota "actividad: $(adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity' | cut -c1-160)"
-adb logcat -d | grep -E -A14 'FATAL EXCEPTION' | head -30 | cut -c1-200 | while read -r l; do nota "fatal: $l"; done
-adb logcat -d | grep -B14 'Force finishing activity com.musicv' | grep -v uiautomator | cut -c1-230 | while read -r l; do nota "antes: $l"; done
-adb logcat -d | grep -E 'MusicV|chromium.*(ERROR|Uncaught)|Force finishing|has died|Process com.musicv' | grep -v uiautomator | tail -12 | cut -c1-220 | while read -r l; do nota "log: $l"; done
 campo() { # texto: toca el primer campo del perfil y escribe
   XY=""
   for i in 1 2 3 4; do volcado && quitar_avisos; volcado && XY=$(python3 pruebas/campos.py capturas/ui.xml); [ -n "$XY" ] && break; sleep 4; done
