@@ -40,6 +40,7 @@
   }
 
   function next() {
+    console.info('MusicV gate: usuario=' + !!MV.account.user + ' permiso=' + allowed());
     if (!MV.account.user) { profile(); box().hidden = false; return; }
     if (!allowed() && !skipped) { permission(); box().hidden = false; return; }
     if (!box().hidden) { box().hidden = true; box().replaceChildren(); }
