@@ -43,11 +43,15 @@ nota "actividad: $(adb shell dumpsys activity activities | grep -m1 -E 'ResumedA
 adb logcat -d | grep -E -A14 'FATAL EXCEPTION' | head -30 | cut -c1-200 | while read -r l; do nota "fatal: $l"; done
 adb logcat -d | grep -B14 'Force finishing activity com.musicv' | grep -v uiautomator | cut -c1-230 | while read -r l; do nota "antes: $l"; done
 adb logcat -d | grep -E 'MusicV|chromium.*(ERROR|Uncaught)|Force finishing|has died|Process com.musicv' | grep -v uiautomator | tail -12 | cut -c1-220 | while read -r l; do nota "log: $l"; done
-campo() { # n texto: toca el campo número n y escribe
-  volcado; XY=$(python3 pruebas/campos.py capturas/ui.xml "$1"); [ -n "$XY" ] || return 1
-  adb shell input tap $XY; sleep 1; adb shell input text "$2"; sleep 1
+campo() { # texto: toca el primer campo del perfil y escribe
+  XY=""
+  for i in 1 2 3 4; do volcado && quitar_avisos; volcado && XY=$(python3 pruebas/campos.py capturas/ui.xml); [ -n "$XY" ] && break; sleep 4; done
+  if [ -z "$XY" ]; then # respaldo: el primer campo queda hacia el 45 % de la altura
+    read -r W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' '); XY="$((W/2)) $((H*45/100))"; nota "campo por posición aproximada: $XY"
+  fi
+  adb shell input tap $XY; sleep 1; adb shell input text "$1"; sleep 1
 }
-campo 0 Tester && for v in test@musicv.app Clave1234 Clave1234; do adb shell input keyevent KEYCODE_TAB; sleep 1; adb shell input text "$v"; sleep 1; done || mal "no se pudo llenar el perfil"
+campo Tester && for v in test@musicv.app Clave1234 Clave1234; do adb shell input keyevent KEYCODE_TAB; sleep 1; adb shell input text "$v"; sleep 1; done || mal "no se pudo llenar el perfil"
 captura 0b-perfil-lleno
 adb shell input keyevent KEYCODE_ENTER; sleep 4
 captura 0c-permiso-previo
