@@ -31,7 +31,9 @@ adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q com.m
 tocar 'text="Got it"' >/dev/null 2>&1; sleep 2   # aviso de Android la primera vez que una app va a pantalla completa
 captura 0-perfil
 volcado && nota "textos: $(grep -oE ' text="[^"]+"' capturas/ui.xml | sed 's/ text=//' | tr '\n' ' ' | tail -c 1500)"
-adb logcat -d | grep -E 'CONSOLE' | tail -8 | cut -c1-250 | while read -r l; do nota "consola: $l"; done
+adb logcat -b crash -d | tail -25 | cut -c1-230 | while read -r l; do nota "crash: $l"; done
+adb logcat -d | grep -E "Force finishing|Process com.musicv|has died|ANR|am_crash|am_proc_died|Fatal signal|Abort message" | cut -c1-230 | tail -8 | while read -r l; do nota "muerte: $l"; done
+adb logcat -d | grep -E 'CONSOLE' | grep -v "gate:" | tail -8 | cut -c1-250 | while read -r l; do nota "consola: $l"; done
 nota "actividad: $(adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity' | cut -c1-160)"
 adb logcat -d | grep -E -A14 'FATAL EXCEPTION' | head -30 | cut -c1-200 | while read -r l; do nota "fatal: $l"; done
 adb logcat -d | grep -B14 'Force finishing activity com.musicv' | grep -v uiautomator | cut -c1-230 | while read -r l; do nota "antes: $l"; done
