@@ -11,12 +11,12 @@ cancion() { sesion | grep -o "description=.*" | head -1 | cut -c13-60; }
 posicion() { sesion | grep -o "position=[0-9]*" | head -1 | cut -d= -f2; }
 captura() { adb exec-out screencap -p > "capturas/$1.png"; }
 registro() { adb logcat -d | grep -c "MusicV *: $1"; }
-volcado() { rm -f capturas/ui.xml; adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml capturas/ui.xml >/dev/null 2>&1; [ -f capturas/ui.xml ]; }
+volcado() { rm -f capturas/ui.xml; adb shell rm -f /sdcard/ui.xml; timeout 45 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml capturas/ui.xml >/dev/null 2>&1; [ -f capturas/ui.xml ]; }
 quitar_avisos() { # cierra avisos del sistema que tapan la app (el emulador de CI es lento y a veces muestra «no responde»)
-  for t in "Wait" "Got it"; do XY=$(python3 pruebas/boton.py capturas/ui.xml "text=\"$t\""); [ -n "$XY" ] && { adb shell input tap $XY; sleep 2; }; done
+  for t in "Wait" "Got it"; do XY=$(python3 pruebas/boton.py capturas/ui.xml "text=\"$t\""); [ -n "$XY" ] && { adb shell input tap $XY; sleep 2; volcado; }; done
 }
 tocar() { # etiqueta: toca el elemento cuyo texto la contiene
-  for i in 1 2 3 4 5 6; do volcado && quitar_avisos; volcado && XY=$(python3 pruebas/boton.py capturas/ui.xml "$1") && [ -n "$XY" ] && { adb shell input tap $XY; return 0; }; sleep 5; done
+  for i in 1 2 3 4; do volcado && quitar_avisos; XY=$(python3 pruebas/boton.py capturas/ui.xml "$1") && [ -n "$XY" ] && { adb shell input tap $XY; return 0; }; sleep 5; done
   nota "en pantalla: $(grep -oE '(text|content-desc)="[^"]+"' capturas/ui.xml 2>/dev/null | head -30 | tr '\n' ' ' | cut -c1-700)"; return 1
 }
 copiar() { adb push "/tmp/mus/$1.wav" "/sdcard/Music/$1.wav" >/dev/null && adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Music/$(printf '%s' "$1" | sed 's/ /%20/g').wav" >/dev/null; }
@@ -49,7 +49,7 @@ tocar 'Permitir acceso' && nota "después del perfil aparece la pantalla de perm
 sleep 3
 adb shell dumpsys window | grep -q "GrantPermissionsActivity" && nota "Android pide el permiso" || mal "no apareció la petición de permiso"
 tocar 'text="Allow"' || mal "no se pudo aceptar el permiso"
-sleep 3; tocar 'text="Allow"' >/dev/null 2>&1; sleep 8
+sleep 3; volcado && XY=$(python3 pruebas/boton.py capturas/ui.xml 'text="Allow"') && [ -n "$XY" ] && adb shell input tap $XY; sleep 8
 captura 1-inicio
 [ "$(registro 'biblioteca 3')" -gt 0 ] && nota "lee las 3 canciones del teléfono" || mal "biblioteca: $(adb logcat -d | grep 'MusicV' | tail -5 | cut -c30-200 | tr '\n' ';')"
 
