@@ -30,6 +30,7 @@ sleep 12
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q com.musicv.app || { nota "la app no estaba al frente; se vuelve a abrir"; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; }
 tocar 'text="Got it"' >/dev/null 2>&1; sleep 2   # aviso de Android la primera vez que una app va a pantalla completa
 captura 0-perfil
+volcado && nota "gate: $(grep -oE '<node [^>]*(Crear|Nombre|Correo|Contrase|EditText)[^>]*>' capturas/ui.xml | sed -E 's/(index|package|checkable|checked|focusable|focused|scrollable|long-clickable|password|selected|enabled|resource-id|NAF)="[^"]*" ?//g' | head -8 | cut -c1-260 | tr '\n' '|')"
 nota "actividad: $(adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity' | cut -c1-160)"
 adb logcat -d | grep -E -A14 'FATAL EXCEPTION' | head -30 | cut -c1-200 | while read -r l; do nota "fatal: $l"; done
 adb logcat -d | grep -B14 'Force finishing activity com.musicv' | grep -v uiautomator | cut -c1-230 | while read -r l; do nota "antes: $l"; done
