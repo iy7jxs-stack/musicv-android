@@ -35,7 +35,7 @@ volcado && quitar_avisos; adb shell dumpsys activity activities | grep -m1 Resum
 captura 0-perfil
 volcado && nota "textos: $(grep -oE ' text="[^"]+"' capturas/ui.xml | sed 's/ text=//' | tr '\n' ' ' | tail -c 1500)"
 adb root >/dev/null 2>&1; sleep 3
-adb shell 'for f in /data/anr/*; do echo "== $f"; grep -A22 "^\"main\"" "$f" | head -30; done' 2>&1 | head -60 | cut -c1-200 | while read -r l; do nota "anr: $l"; done
+adb shell 'f=$(ls /data/anr/anr_* | tail -1); awk "/^\"main\"/{p=1} p{print} /^$/{if(p)exit}" $f | head -40' 2>&1 | cut -c1-170 | sed 's/^/anr| /' | tr '\n' '~' | fold -w 900 | while read -r l; do nota "anr: $l"; done
 adb logcat -b crash -d | tail -25 | cut -c1-230 | while read -r l; do nota "crash: $l"; done
 adb logcat -d | grep -E "Force finishing|Process com.musicv|has died|ANR|am_crash|am_proc_died|Fatal signal|Abort message" | cut -c1-230 | tail -8 | while read -r l; do nota "muerte: $l"; done
 adb logcat -d | grep -E 'CONSOLE' | grep -v "gate:" | tail -8 | cut -c1-250 | while read -r l; do nota "consola: $l"; done
