@@ -55,3 +55,15 @@
     }
   };
 })();
+
+/* Si los primeros cuadros tardan demasiado (teléfono muy justo o emulador sin GPU), se pasa al vidrio ligero para que nada se trabe */
+(() => {
+  let last = 0, slow = 0, n = 0;
+  const frame = t => {
+    if (last && t - last > 90) slow++;
+    last = t;
+    if (slow >= 4) { document.body.classList.add('lite'); return; }
+    if (++n < 90) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+})();
