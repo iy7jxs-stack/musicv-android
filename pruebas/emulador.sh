@@ -27,6 +27,7 @@ for c in "Alfa Uno" "Beta Dos" "Gamma Tres"; do copiar "$c"; done
 adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
 adb shell am start -W -n $P/.MainActivity >/dev/null
 sleep 12
+tocar 'text="Got it"' >/dev/null 2>&1; sleep 2   # aviso de Android la primera vez que una app va a pantalla completa
 captura 0-perfil
 campo() { # n texto: toca el campo número n y escribe
   volcado; XY=$(python3 pruebas/campos.py capturas/ui.xml "$1"); [ -n "$XY" ] || return 1
