@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Instala el APK final y comprueba: permiso, biblioteca, segundo plano, controles, descargas nuevas y DJ.
 P=com.musicv.app
-adb() { timeout 90 command adb "$@"; }   # nada de esperar para siempre si el emulador se cuelga
+ADB=$(type -P adb)
+adb() { timeout 90 "$ADB" "$@"; }   # nada de esperar para siempre si el emulador se cuelga
 mkdir -p capturas /tmp/mus
 FALLOS=0
 nota() { echo "::notice title=prueba::$*"; }
@@ -25,7 +26,7 @@ copiar() { adb push "/tmp/mus/$1.wav" "/sdcard/Music/$1.wav" >/dev/null && adb s
 python3 pruebas/canciones.py /tmp/mus
 adb shell settings put global hide_error_dialogs 1
 sleep 90
-timeout 400 command adb install -r MusicV.apk || { mal "no se pudo instalar"; exit 1; }
+timeout 400 "$ADB" install -r MusicV.apk || { mal "no se pudo instalar"; exit 1; }
 adb logcat -c
 for c in "Alfa Uno" "Beta Dos" "Gamma Tres"; do copiar "$c"; done
 adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
