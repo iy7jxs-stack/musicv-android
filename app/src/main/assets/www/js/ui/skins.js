@@ -80,9 +80,9 @@
   /* ---------- Paneles ---------- */
   function panels() {
     const t = S.current(); if (!t) return;
-    const by = st.tracks.filter(x => x.artist === t.artist).slice(0, 4), albums = [...new Set(st.tracks.filter(x => x.artist === t.artist).map(x => x.album))].slice(0, 3);
+    const main = (t.artists || [t.artist])[0], by = (MV.library.artistIndex().get(main.toLowerCase())?.tracks || [t]).slice(0, 4), albums = [...new Set(st.tracks.filter(x => x.artist === t.artist).map(x => x.album))].slice(0, 3);
     $('.acBg').style.backgroundImage = `url("${t.cover}")`;
-    $('#acName').textContent = t.artist; $('#acPlaying').textContent = `Reproduciendo «${t.title}»`;
+    $('#acName').textContent = (t.artists || [t.artist]).join(', '); $('#acPlaying').textContent = `Reproduciendo «${t.title}»`;
     $('#acPop').replaceChildren(...by.map((x, i) => el('li', { onclick: () => MV.engine.play(x.id) }, el('em', { textContent: i + 1 }), el('img', { src: x.cover, alt: '' }),
       el('div', { className: 'txt' }, el('b', { textContent: x.title }), el('small', { textContent: x.album })), el('span', { textContent: x.duration ? fmt(x.duration) : '' }))));
     $('#acAlb').replaceChildren(...albums.map(a => { const l = st.tracks.filter(x => x.artist === t.artist && x.album === a);

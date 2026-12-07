@@ -178,9 +178,79 @@ body[data-skin=s5] #artistCard{display:block;position:fixed;left:10px;right:10px
 /* Pantallas bajas: la lista del inicio se oculta para no encimarse */
 @media (max-height:700px){#queue{display:none}body[data-skin=s4] #queue{display:flex}}
 
-/* Fluidez: nada de desenfoque en vivo ni filtros sobre elementos que se mueven */
-.glass{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background-color:rgba(24,24,28,.72)}
-#sheet.glass{background-color:rgba(14,14,18,.94)}#side.glass,#pop.glass,#tabs.glass{background-color:rgba(16,16,20,.96)}
+/* ---------- Glass real, solo en lo que no se mueve ----------
+   Las portadas del carrusel no llevan desenfoque en vivo (eso era lo que trababa); sí las barras, paneles y menús fijos. */
+.glass{
+  background:linear-gradient(150deg,rgba(255,255,255,.17),rgba(255,255,255,.04) 42%,rgba(255,255,255,.07)),rgba(18,18,24,var(--glass));
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.1),inset 1px 0 0 rgba(255,255,255,.16),inset 0 0 26px rgba(255,255,255,.05),0 14px 34px rgba(0,0,0,.45),0 0 26px rgba(var(--amb),.2);
+}
+:is(#tabs,#player,#side,#pop,#sheet,#volPop,#toast,#bigCard,#lyBar,.gCard,.round,.sBar,#nowCard,#artistCard,#npCard).glass{
+  backdrop-filter:blur(22px) saturate(1.7) brightness(1.05);-webkit-backdrop-filter:blur(22px) saturate(1.7) brightness(1.05);
+}
+/* Borde brillante que recorre el vidrio (reflejo en diagonal) */
+:is(#tabs,#player,#side,#pop,#sheet,#volPop,#toast,#bigCard,#lyBar,.gCard,.round,.sBar,.card).glass::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(255,255,255,.1) 28%,rgba(255,255,255,.03) 62%,rgba(255,255,255,.55));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+}
+#sheet,.round,.gCard,.sBar{position:relative}
+#tabs.glass{border-width:1px 0 0}
+#sheet.glass{--glass:.55}#side.glass,#pop.glass,#volPop.glass{--glass:.5}#tabs.glass{--glass:.5}#player.glass{--glass:.46}
+body.npFull #player.glass{backdrop-filter:none;-webkit-backdrop-filter:none}
+body.npFull #player.glass::after{display:none}
+#overlay{background:rgba(0,0,0,.25)}
+.card.drag,#carousel.drag .card{transition:none}
+
+/* Búsqueda y filas estilo Spotify */
+.sBar{display:flex;align-items:center;gap:10px;border-radius:999px;padding:0 16px;height:48px;margin:2px 0 12px}
+.sBar input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font-size:16px;height:100%}
+.sBar input::placeholder{color:rgba(255,255,255,.55)}.sIco{width:22px;height:22px;display:block;color:rgba(255,255,255,.8)}.sIco svg{width:100%;height:100%}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 0 12px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border-radius:999px;padding:7px 15px;font-size:13px;font-weight:600;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14)}
+.chip.on{background:#fff;color:#000;border-color:#fff}
+.sHead{display:flex;justify-content:space-between;align-items:center;margin:4px 0 6px}.sHead h3{font-size:17px}
+.sClear{font-size:13px;color:var(--light);padding:6px 4px}
+.srow{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:8px 4px;border-radius:12px;position:relative}
+.srow:active{background:rgba(255,255,255,.1)}
+.srow img{width:54px;height:54px;border-radius:8px;object-fit:cover;flex:none;background:#222}
+.stx{flex:1;min-width:0}.stx b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stx small{display:block;font-size:13px;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.srow.now .stx b{color:var(--accent)}.srow.now .stx b::before{content:"▮▮ ";letter-spacing:-2px;font-size:11px}
+.sx,.sadd{flex:none;width:36px;height:36px;display:grid;place-items:center;font-size:19px;color:rgba(255,255,255,.7);border-radius:50%}
+.sadd{border:1px solid rgba(255,255,255,.28)}
+#sheet.search{padding-top:calc(var(--top) + 8px)}
+.artHero{display:flex;align-items:center;gap:16px;margin:4px 0 10px}.artHero img{width:104px;height:104px;border-radius:50%;object-fit:cover;box-shadow:0 8px 26px rgba(0,0,0,.5)}
+.artHero b{display:block;font-size:24px;font-weight:800}.artHero small{color:var(--light)}
+
+/* Letra estilo Spotify: color de la portada, cabecera, letra grande a la izquierda y controles abajo */
+#lyricStage{background:linear-gradient(180deg,rgba(var(--amb),.62),rgba(var(--amb),.28) 55%,rgba(0,0,0,.82)),rgba(0,0,0,.55)}
+#lyTop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:calc(var(--top) + 10px) 12px 10px}
+.lyBtn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;background:rgba(0,0,0,.25)}.lyBtn svg{width:22px;height:22px}
+#lyHead{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+#lyHead img{width:42px;height:42px;border-radius:6px;object-fit:cover;flex:none}
+#lyHead b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lyHead small{display:block;font-size:12px;color:rgba(255,255,255,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lyBody{left:20px;right:20px;top:calc(var(--top) + 76px);bottom:calc(var(--bottom) + 128px)}
+#lyLines p{font-size:28px;text-align:left;color:rgba(255,255,255,.5);padding:10px 0;letter-spacing:-.2px}
+#lyLines p.now{color:#fff;text-shadow:none}
+#lyBar{position:absolute;left:12px;right:12px;bottom:calc(var(--bottom) + 12px);border-radius:24px;padding:10px 16px 8px}
+#lySeekRow{display:flex;align-items:center;gap:10px;font-size:11px;color:rgba(255,255,255,.8)}#lySeek{flex:1}
+#lyCtl{display:flex;justify-content:center;align-items:center;gap:34px;padding-top:2px}
+#lyCtl button{width:44px;height:44px;display:grid;place-items:center}#lyCtl svg{width:26px;height:26px}
+#lyPlay{width:56px!important;height:56px!important;border-radius:50%;background:#fff;color:#000}
+#lyTools{display:none}
+
+/* Bienvenida: perfil y permiso antes de entrar */
+#gate{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:calc(var(--top) + 18px) 18px calc(var(--bottom) + 18px);overflow:auto;
+  background:radial-gradient(120% 70% at 50% 0%,rgba(192,192,192,.28),transparent 60%),radial-gradient(90% 60% at 100% 100%,rgba(120,150,255,.16),transparent 60%),#050507}
+.gCard{width:min(380px,100%);border-radius:30px;padding:26px 22px 22px;display:flex;flex-direction:column;gap:10px;text-align:center;--glass:.5}
+.gLogo{width:104px;height:104px;border-radius:26px;margin:0 auto 4px;box-shadow:0 12px 34px rgba(0,0,0,.6),0 0 40px rgba(var(--amb),.25)}
+.gCard h1{font-size:24px;font-weight:800}.gSub{font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.72)}
+.gField{width:100%;height:48px;border-radius:14px;padding:0 14px;font-size:16px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.18);color:#fff;outline:0}
+.gField:focus{border-color:rgba(255,255,255,.7)}
+.gErr{min-height:1.2em;font-size:13px;color:#ff8a9b}
+.gBtn{height:50px;border-radius:999px;background:#fff;color:#000;font-weight:700;font-size:16px}
+.gLink{font-size:14px;color:rgba(255,255,255,.75);padding:8px}
 .card:not(.center){filter:none}
 .card:not(.center) img{opacity:.6}
 .card{transition:transform .3s,opacity .2s;will-change:transform}
@@ -188,4 +258,3 @@ body[data-skin=s5] #artistCard{display:block;position:fixed;left:10px;right:10px
 #empty{position:fixed;z-index:5;inset:0 0 var(--nav) 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;background:#0c0c0f}
 #empty[hidden]{display:none}#empty h2{font-size:20px}#empty p{font-size:14px;color:var(--light);max-width:300px}
 body.nomusic :is(#carousel,#dots,#quick,#queue,#player,#skinLayer){display:none!important}
-#overlay{backdrop-filter:none}

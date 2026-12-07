@@ -39,7 +39,7 @@
       const voice = el('div', { className: 'row' },
         btn(`Voz del DJ: ${st.djVoice ? 'sí' : 'no'}`, () => { S.set({ djVoice: !st.djVoice }); E.replan(); again(); }, st.djVoice ? 'on' : ''),
         btn('Que hable ahora', () => { const c = S.current(), a = E.ana(c.id); E.say(`Estás escuchando ${c.title}` + (a ? `, a ${Math.round(a.bpm)} pulsos por minuto, en ${key(a.key).replace('#', ' sostenido')}` : '') + '. Esto es MusicV.'); }));
-      body = [note('El DJ trabaja dentro de tu teléfono: mide tempo, tonalidad y energía de tus canciones, elige la que mejor combina, ajusta el tempo, cambia los graves y la presenta con voz. No entiende preguntas habladas.'),
+      body = [note('El DJ trabaja dentro de tu teléfono: mide tempo, tonalidad y energía de tus canciones, arma un set de hasta 18 canciones, elige la que mejor combina, ajusta el tempo y cambia los graves. Al activarlo te saluda una sola vez; luego las canciones corren seguidas sin anunciarlas. No entiende preguntas habladas.'),
         voice, energy, style, length(), info,
         el('div', { className: 'row' }, btn('Mezclar ahora', () => E.mixNow(), 'on'), btn('Elegir otra siguiente', () => E.replan()),
           btn('Analizar mi música', async () => { for (const t of st.tracks.filter(t => E.ana(t.id) === undefined)) { if (session !== mine || document.querySelector('#overlay').hidden) return; await E.analyze(t.id); } MV.toast('Análisis terminado'); })),

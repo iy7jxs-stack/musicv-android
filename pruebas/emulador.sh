@@ -27,8 +27,18 @@ for c in "Alfa Uno" "Beta Dos" "Gamma Tres"; do copiar "$c"; done
 adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
 adb shell am start -W -n $P/.MainActivity >/dev/null
 sleep 12
-captura 0-permiso
-adb shell dumpsys window | grep -q "GrantPermissionsActivity" && nota "al abrir pide permiso" || mal "no apareció la petición de permiso"
+captura 0-perfil
+campo() { # n texto: toca el campo número n y escribe
+  volcado; XY=$(python3 pruebas/campos.py capturas/ui.xml "$1"); [ -n "$XY" ] || return 1
+  adb shell input tap $XY; sleep 1; adb shell input text "$2"; sleep 1
+}
+campo 0 Tester && campo 1 test@musicv.app && campo 2 Clave1234 && campo 3 Clave1234 || mal "no se pudo llenar el perfil: $(grep -oE 'class="[^"]+"' capturas/ui.xml | sort | uniq -c | tr '\n' ' ')"
+captura 0b-perfil-lleno
+adb shell input keyevent KEYCODE_ENTER; sleep 4
+captura 0c-permiso-previo
+tocar 'Permitir acceso' && nota "después del perfil aparece la pantalla de permiso" || mal "no apareció la pantalla de permiso tras crear el perfil"
+sleep 3
+adb shell dumpsys window | grep -q "GrantPermissionsActivity" && nota "Android pide el permiso" || mal "no apareció la petición de permiso"
 tocar 'text="Allow"' || mal "no se pudo aceptar el permiso"
 sleep 3; tocar 'text="Allow"' >/dev/null 2>&1; sleep 8
 captura 1-inicio
@@ -62,6 +72,7 @@ sleep 75
 captura 3-dj
 [ "$(registro 'mezcla ')" -gt 0 ] && [ "$(estado)" = "3" ] && nota "DJ con IA mezcló: $(adb logcat -d | grep 'MusicV *: mezcla' | tail -1 | sed 's/.*: mezcla/mezcla/')" || mal "el DJ no mezcló (estado $(estado))"
 nota "voz: $(adb logcat -d | grep 'MusicV *: voz' | tail -1 | sed 's/.*: voz//')"
+[ "$(registro 'dice ')" = "1" ] && nota "el DJ habló una sola vez" || mal "el DJ habló $(registro 'dice ') veces (debía ser 1)"
 
 adb logcat -d | grep -E "FATAL EXCEPTION|CONSOLE.*Uncaught|ANR in $P|MusicV *: (error|orden inv|no se pudo)" | head -5 > capturas/errores.txt
 [ -s capturas/errores.txt ] && mal "errores: $(cut -c20-260 capturas/errores.txt | tr '\n' ';')" || nota "sin cierres, bloqueos ni errores"

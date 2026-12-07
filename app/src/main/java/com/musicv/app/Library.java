@@ -49,7 +49,8 @@ final class Library {
     static synchronized String scan(Context context) {
         JSONArray list = new JSONArray();
         String[] columns = {MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST,
-                MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.DATA};
+                MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.DATA,
+                android.os.Build.VERSION.SDK_INT >= 30 ? MediaStore.Audio.Media.GENRE : MediaStore.Audio.Media.ALBUM};
         String where = MediaStore.Audio.Media.DURATION + ">=30000 AND " + MediaStore.Audio.Media.IS_RINGTONE + "=0 AND "
                 + MediaStore.Audio.Media.IS_NOTIFICATION + "=0 AND " + MediaStore.Audio.Media.IS_ALARM + "=0";
         try (Cursor c = context.getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, columns, where, null,
@@ -64,9 +65,10 @@ final class Library {
                 s.artist = c.getString(2) == null || c.getString(2).startsWith("<") ? "Artista desconocido" : c.getString(2);
                 s.album = c.getString(3) == null ? "Sin álbum" : c.getString(3);
                 s.duration = c.getLong(4);
+                String genre = android.os.Build.VERSION.SDK_INT >= 30 && c.getString(6) != null ? c.getString(6) : "";
                 SONGS.put(s.id, s);
                 list.put(new JSONObject().put("id", String.valueOf(s.id)).put("title", s.title).put("artist", s.artist)
-                        .put("album", s.album).put("duration", s.duration / 1000.0));
+                        .put("album", s.album).put("genre", genre).put("duration", s.duration / 1000.0));
             }
         } catch (SecurityException | JSONException e) {
             android.util.Log.w("MusicV", "no se pudo leer la biblioteca", e);

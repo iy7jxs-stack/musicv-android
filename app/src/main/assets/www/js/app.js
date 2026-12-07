@@ -4,4 +4,4 @@ MV.panels.init();
 MV.skins.init();
 MV.lyrics.init();
 MV.mobile.init();
-MV.library.load();
+MV.gate.start();

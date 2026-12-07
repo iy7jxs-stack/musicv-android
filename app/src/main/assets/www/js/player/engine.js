@@ -58,17 +58,36 @@
   const pick = list => list[Math.floor(Math.random() * list.length)];
 
   let planned = { from: null, to: null, plan: null }, planning = null;
-  function line(t) {
-    const who = /desconocido/i.test(t.artist) ? '' : `, de ${t.artist}`;
-    return pick([`Y ahora, ${t.title}${who}.`, `Seguimos con ${t.title}${who}.`, `Esto es MusicV. Llega ${t.title}${who}.`, `Sube el volumen: ${t.title}${who}.`, `No pares. Va ${t.title}${who}.`]);
+  /* El DJ habla una sola vez, al empezar: presenta el set. Después las canciones corren seguidas, sin anunciarlas. */
+  let djSet = [], djPlayed = new Set();
+  const plain = x => (x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const GENRES = { reggaeton: 'Reggaetón', salsa: 'Salsa', cumbia: 'Cumbia', bachata: 'Bachata', merengue: 'Merengue', pop: 'Pop', rock: 'Rock', trap: 'Trap', hip: 'Hip hop', rap: 'Rap', electronic: 'Electrónica', dance: 'Dance', latin: 'Latina', urbano: 'Urbano', salsa2: 'Salsa' };
+  function topGenre() {
+    const count = {};
+    for (const t of st.tracks) { const g = plain(t.genre); if (g && !/^\d+$/.test(g) && g !== 'unknown' && g !== 'other') count[g] = (count[g] || 0) + 1; }
+    const best = Object.entries(count).sort((x, y) => y[1] - x[1])[0];
+    return best ? { key: best[0], name: GENRES[best[0].split(' ')[0]] || best[0].replace(/^./, c => c.toUpperCase()), n: best[1] } : null;
   }
+  function newSet() {
+    const cur = S.current(), g = topGenre();
+    let pool = st.tracks.filter(t => !cur || t.id !== cur.id);
+    const same = g ? pool.filter(t => plain(t.genre) === g.key) : [];
+    if (same.length >= 8) pool = same;
+    djSet = [...(cur ? [cur.id] : []), ...pool.map(t => t.id).sort(() => Math.random() - .5)].slice(0, 18);
+    djPlayed = new Set(cur ? [cur.id] : []);
+    return g && same.length >= 8 ? g.name : '';
+  }
+  const intro = (n, genre) => `¡Acá damos pura fiesta y puro party, ya tú sabes! Acá tenemos las mejores ${n} canciones que tienes en tu top.${genre ? ' ' + genre + '.' : ''} ¡Comenzamos con esta canción y seguimos con las demás joyitas!`;
   async function prepare(force) {
     const from = st.currentId;
     if (st.dj !== 'ai' || !from || (!force && (planned.from === from || planning === from))) return;
     planning = from;
     const a = await analyze(from);
     const recent = new Set(st.history.slice(0, Math.min(30, Math.floor(st.queue.length / 2))));
-    let pool = st.queue.filter(id => id !== from && !recent.has(id) && S.track(id));
+    if (!djSet.length) newSet();
+    djPlayed.add(from);
+    let pool = djSet.filter(id => !djPlayed.has(id) && S.track(id));
+    if (!pool.length) { newSet(); pool = djSet.filter(id => id !== from && S.track(id)); }   /* nuevo set, sin repetir el saludo */
     if (!pool.length) pool = st.queue.filter(id => id !== from);
     /* analiza unas pocas candidatas nuevas cada vez; las ya analizadas compiten todas */
     for (const id of pool.filter(id => !(id in cache)).sort(() => Math.random() - .5).slice(0, 3)) {
@@ -91,7 +110,7 @@
     const fallback = { exitAt: Math.max(st.time + 2, (st.duration || cur.duration) - len - .5), cue: 0, rate: 1, len, text: 'Fundido suave' };
     planned = { from, to, plan: plan || fallback };
     const p = planned.plan;
-    send({ c: 'plan', from, to, exitAt: p.exitAt, cue: p.cue, rate: p.rate, len: p.len, say: st.djVoice ? line(t) : '' });
+    send({ c: 'plan', from, to, exitAt: p.exitAt, cue: p.cue, rate: p.rate, len: p.len, say: '' });
   }
 
   /* ---------- órdenes ---------- */
@@ -127,6 +146,10 @@
       if (mode === st.dj) return;
       planned = { from: null, to: null, plan: null };
       S.set({ dj: mode });
+      if (mode === 'ai') {
+        const genre = newSet(), n = djSet.length;
+        if (st.djVoice) setTimeout(() => st.dj === 'ai' && send({ c: 'say', text: intro(n, genre) }), 500);
+      }
     },
     mixNow() { send({ c: 'mixNow' }); },
     replan() { prepare(true); },

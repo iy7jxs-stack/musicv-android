@@ -5,6 +5,32 @@
   try { lyrics = JSON.parse(localStorage.getItem('musicv.lyrics')) || {}; } catch {}
   let signature = null, first = true;
 
+  /* Orden A–Z que respeta tildes y números */
+  const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true, ignorePunctuation: true });
+  const byTitle = (a, b) => collator.compare(a.title, b.title) || collator.compare(a.artist, b.artist);
+  const sortIds = list => [...list].sort((x, y) => { const a = S.track(x), b = S.track(y); return a && b ? byTitle(a, b) : 0; });
+
+  /* Todos los artistas de una canción: «A, B & C», «feat. D», «(con E)» en el título */
+  const SPLIT = /\s*(?:,|;|\/|&|\sx\s|\s(?:feat\.?|ft\.?|featuring|con|with)\s)\s*/i;
+  function artistsOf(t) {
+    const names = [], add = n => { n = n.replace(/^[\s(\[]+|[\s)\]]+$/g, '').trim(); if (n.length > 1 && !/desconocido/i.test(n) && !names.some(x => x.toLowerCase() === n.toLowerCase())) names.push(n); };
+    t.artist.split(SPLIT).forEach(add);
+    const m = t.title.match(/[(\[]\s*(?:feat\.?|ft\.?|featuring|con|with|prod\.?\s*by)\s+([^)\]]+)[)\]]/i) || t.title.match(/\s(?:feat\.?|ft\.?|featuring)\s+(.+)$/i);
+    if (m && !/^prod/i.test(m[0].replace(/^[(\[]\s*/, ''))) m[1].split(SPLIT).forEach(add);
+    return names.length ? names : [t.artist];
+  }
+  let index = null, indexOf = null;
+  /* Artistas -> canciones donde participan (se arma una vez por biblioteca) */
+  function artistIndex() {
+    if (index && indexOf === st.tracks) return index;
+    index = new Map(); indexOf = st.tracks;
+    for (const t of st.tracks) for (const name of t.artists || artistsOf(t)) {
+      const k = name.toLowerCase(); if (!index.has(k)) index.set(k, { name, tracks: [] });
+      index.get(k).tracks.push(t);
+    }
+    return index;
+  }
+
   function empty() {
     const box = $('#empty'), has = st.tracks.length > 0;
     box.hidden = has;
@@ -63,6 +89,7 @@
   }
 
   MV.library = {
+    byTitle, collator, artistsOf, artistIndex, sortIds,
     /* Lee la música del teléfono; no hace nada si no cambió */
     load() {
       if (!window.AndroidBridge) return;
@@ -70,11 +97,14 @@
       if (key === signature) return empty();
       signature = key;
       const hidden = new Set(st.hidden), old = new Map(st.tracks.map(t => [t.id, t]));
-      const tracks = JSON.parse(raw).filter(t => !hidden.has(t.id)).map(t => ({ ...t, local: true, cover: 'art/' + t.id, lyrics: lyrics[t.id] || old.get(t.id)?.lyrics || '' }));
+      const tracks = JSON.parse(raw).filter(t => !hidden.has(t.id)).map(t => ({ ...t, local: true, genre: t.genre || '', cover: 'art/' + t.id, lyrics: lyrics[t.id] || old.get(t.id)?.lyrics || '' })).map(t => ({ ...t, artists: artistsOf(t) }));
+      tracks.sort(byTitle);
       const ids = tracks.map(t => t.id), known = new Set(ids), had = new Set(st.queue);
       const added = ids.filter(i => !old.has(i)).length;
-      const queue = first ? ids : [...st.queue.filter(i => known.has(i)), ...ids.filter(i => !had.has(i) && !old.has(i))];
-      S.set({ tracks, queue });
+      let queue = first ? ids : [...st.queue.filter(i => known.has(i)), ...ids.filter(i => !had.has(i) && !old.has(i))];
+      S.set({ tracks });
+      if (!first) { const sorted = sortIds(st.queue.filter(i => known.has(i))); if (st.queue.filter(i => known.has(i)).every((v, i) => v === sorted[i])) queue = sortIds(queue); }
+      S.set({ queue });
       empty();
       if (first) {
         first = false;

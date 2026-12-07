@@ -20,6 +20,43 @@
   }
 
   const cards = new Map();
+  const cfg = () => MV.skins ? MV.skins.cfg() : { max: 2, xs: [0, 180, 286, 360], sc: [1, .86, .76, .6], rot: [0, 22, 32, 38] };
+  /* Coloca una portada según su distancia (también fraccionaria, para poder arrastrarla) al centro */
+  function place(card, o) {
+    const k = cfg(), a = Math.abs(o), s = Math.sign(o), top = k.xs.length - 1, lo = Math.min(Math.floor(a), top), hi = Math.min(lo + 1, top), f = Math.min(1, a - lo);
+    const mix = arr => arr[lo] + (arr[hi] - arr[lo]) * f;
+    card.style.transform = `translateX(calc(${mix(k.xs) * s} * var(--u))) rotateY(${-s * mix(k.rot)}deg) scale(${mix(k.sc)})`;
+    card.style.zIndex = 10 - Math.round(a);
+    const op = Math.max(0, Math.min(1, k.max + 1 - a));
+    card.style.opacity = op; card.style.pointerEvents = op < .5 ? 'none' : 'auto';
+  }
+  /* Arrastre continuo: la portada sigue al dedo y, al soltar, se acomoda en la más cercana y suena */
+  let moved = false;
+  function drag() {
+    const box = $('#carousel'); let x0 = 0, last = 0, lt = 0, v = 0, on = false, shift = 0;
+    const unit = () => { const w = box.querySelector('.card'); return w ? Math.max(40, w.offsetWidth * cfg().xs[1] / 218) : 120; };
+    const apply = d => cards.forEach(c => place(c, c._o + d));
+    box.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button) return; on = true; moved = false; x0 = last = e.clientX; lt = e.timeStamp; v = 0; shift = 0; });
+    addEventListener('pointermove', e => {
+      if (!on) return;
+      const dx = e.clientX - x0;
+      if (!moved && Math.abs(dx) < 8) return;
+      if (!moved) { moved = true; box.classList.add('drag'); }
+      const dt = Math.max(1, e.timeStamp - lt); v = v * .6 + (e.clientX - last) / dt * .4; last = e.clientX; lt = e.timeStamp;
+      shift = Math.max(-3, Math.min(3, dx / unit()));
+      requestAnimationFrame(() => on && apply(shift));
+    });
+    const end = () => {
+      if (!on) return; on = false;
+      if (!moved) return;
+      box.classList.remove('drag');
+      const n = st.queue.length, target = Math.max(-3, Math.min(3, Math.round(shift + v * 220 / unit()))), c = Math.max(0, st.queue.indexOf(st.currentId));
+      apply(target);
+      setTimeout(() => { moved = false; }, 60);
+      if (target && n) { const id = st.queue[(((c - target) % n) + n) % n]; setTimeout(() => MV.engine.play(id), 140); }
+    };
+    addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  }
   function carousel() {
     const box = $('#carousel'), q = st.queue, n = q.length, c = Math.max(0, q.indexOf(st.currentId));
     if (!n) { cards.forEach(x => x.remove()); cards.clear(); return; }
@@ -32,19 +69,14 @@
       const t = S.track(id);
       let card = cards.get(id);
       if (!card) {
-        card = el('div', { className: 'card glass', tabIndex: 0, onclick: () => MV.engine.play(id), onkeydown: e => { if (e.key === 'Enter') MV.engine.play(id); } },
-          el('img', { src: t.cover, alt: '' }), el('b', { textContent: t.title }), el('small', { textContent: t.artist }));
+        card = el('div', { className: 'card glass', tabIndex: 0, onclick: () => { if (!moved) MV.engine.play(id); }, onkeydown: e => { if (e.key === 'Enter') MV.engine.play(id); } },
+          el('img', { src: t.cover, alt: '', draggable: false }), el('b', { textContent: t.title }), el('small', { textContent: t.artist }));
         cards.set(id, card); box.append(card);
       }
       let o = i - c; if (o > n / 2) o -= n; if (o < -n / 2) o += n;
-      const a = Math.abs(o), s = Math.sign(o);
-      const k = MV.skins ? MV.skins.cfg() : { max: 2, xs: [0, 180, 286, 360], sc: [1, .86, .76, .6], rot: [0, 22, 32, 38] }, ix = Math.min(a, k.xs.length - 1);
-      card.style.transform = `translateX(calc(${k.xs[ix] * s} * var(--u))) rotateY(${-s * k.rot[ix]}deg) scale(${k.sc[ix]})`;
-      card.style.zIndex = 10 - a;
-      card.style.opacity = a > k.max ? 0 : 1;
-      card.style.pointerEvents = a > k.max ? 'none' : 'auto';
-      card.tabIndex = a > k.max ? -1 : 0;
-      card.classList.toggle('center', a === 0);
+      card._o = o; place(card, o);
+      card.tabIndex = Math.abs(o) > cfg().max ? -1 : 0;
+      card.classList.toggle('center', o === 0);
     });
   }
 
@@ -81,6 +113,7 @@
     carousel,
     init() {
       document.querySelectorAll('[data-icon]').forEach(b => icon(b, b.dataset.icon));
+      drag();
       const E = MV.engine;
       $('#play').onclick = E.toggle; $('#next').onclick = () => E.next(); $('#prev').onclick = E.prev;
       $('#qPlay').onclick = () => st.currentId ? E.play() : st.queue[0] && E.play(st.queue[0]);

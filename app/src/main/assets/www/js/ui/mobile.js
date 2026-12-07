@@ -24,11 +24,12 @@
   }
   MV.mobile = {
     event: e => MV.engine.apply(e),
-    libraryChanged: () => MV.library.load(),
+    libraryChanged: () => { MV.gate.check(); if ($('#gate').hidden) MV.library.load(); },
     /* Devuelve true si había algo que cerrar */
     back() {
       if (document.body.classList.contains('side')) { document.body.classList.remove('side'); return true; }
       for (const q of ['#pop', '#volPop']) if (!$(q).hidden) { $(q).hidden = true; return true; }
+      if (!$('#gate').hidden) return false;
       if (!$('#overlay').hidden) { MV.panels.close(); mark('home'); return true; }
       if (MV.lyrics.on) { MV.lyrics.close(); return true; }
       if (document.body.classList.contains('npFull')) { full(false); return true; }
@@ -44,7 +45,7 @@
       new MutationObserver(() => { if ($('#overlay').hidden) mark('home'); }).observe($('#overlay'), { attributes: true });
       new MutationObserver(swatches).observe($('#sheet'), { childList: true, subtree: true });
       let x = null;
-      for (const q of ['#carousel', '#bigCard', '#ringCover']) {
+      for (const q of ['#bigCard', '#ringCover']) {
         const n = $(q);
         n.addEventListener('touchstart', e => x = e.touches[0].clientX, { passive: true });
         n.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - x; if (Math.abs(d) > 50) d < 0 ? MV.engine.next() : MV.engine.prev(); });

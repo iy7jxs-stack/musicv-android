@@ -612,7 +612,16 @@ final class Engine {
     // ---------- la voz del DJ (motor de voz del propio teléfono) ----------
     private void startVoice() {
         voice = new TextToSpeech(context, status -> handler.post(() -> {
-            int language = status == TextToSpeech.SUCCESS ? voice.setLanguage(new Locale("es", "US")) : TextToSpeech.LANG_NOT_SUPPORTED;
+            int language = TextToSpeech.LANG_NOT_SUPPORTED;
+            if (status == TextToSpeech.SUCCESS) {
+                // Se prefiere el español caribeño; si el teléfono no lo trae, el que tenga
+                for (String c : new String[]{"CU", "PR", "DO", "PE", "MX", "US", "ES", ""}) {
+                    language = voice.setLanguage(c.isEmpty() ? new Locale("es") : new Locale("es", c));
+                    if (language >= TextToSpeech.LANG_AVAILABLE) break;
+                }
+                voice.setPitch(1.12f);       // voz más viva y alegre
+                voice.setSpeechRate(1.08f);  // ritmo de animador
+            }
             voiceReady = language >= TextToSpeech.LANG_AVAILABLE;
             voiceStatus = voiceReady ? "lista" : "sin voz en español";
             Log.i("MusicV", "voz " + voiceStatus);
@@ -635,6 +644,7 @@ final class Engine {
     }
 
     private void say(String text) {
+        Log.i("MusicV", "dice " + text.length());
         if (voice == null) startVoice();
         if (voiceReady) voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dj");
         else handler.postDelayed(() -> {

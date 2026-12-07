@@ -5,7 +5,7 @@
   const sheet = $('#sheet'), overlay = $('#overlay'), pop = $('#pop');
 
   function open(title, ...body) {
-    onTick = null; pop.hidden = true; sheet.classList.remove('wide');
+    onTick = null; pop.hidden = true; sheet.classList.remove('wide', 'search');
     sheet.replaceChildren(el('div', { className: 'shead' }, el('h2', { textContent: title }), el('button', { className: 'btn', textContent: 'Volver', onclick: close })), ...body.flat(Infinity).filter(Boolean));
     overlay.hidden = false;
   }
@@ -25,12 +25,35 @@
     box.append(more); add(); return [box];
   }
   const playList = ids => { if (!ids.length) return; S.set({ queue: [...ids] }); MV.engine.play(ids[0]); close(); };
-  const group = key => [...new Set(st.tracks.map(t => t[key]))].map(name => {
-    const list = st.tracks.filter(t => t[key] === name);
-    return el('div', { className: 'item' }, el('img', { src: list[0].cover, alt: '', loading: 'lazy' }),
-      el('div', { className: 'txt' }, el('b', { textContent: name }), el('small', { textContent: `${key === 'album' ? 'Álbum' : 'Artista'} · ${list.length} canciones` })),
-      btn('Ver', () => open(name, list.map(t => row(t)))), btn('Reproducir', () => playList(list.map(t => t.id))));
-  });
+  const L = () => MV.library, cmp = (a, b) => L().collator.compare(a, b);
+  const names = t => (t.artists || [t.artist]).join(', ');
+  const group = key => {
+    if (key === 'artist') return [...L().artistIndex().values()].sort((x, y) => cmp(x.name, y.name)).map(a => artistRow(a));
+    const albums = new Map(); st.tracks.forEach(t => { if (!albums.has(t.album)) albums.set(t.album, []); albums.get(t.album).push(t); });
+    return [...albums].sort((x, y) => cmp(x[0], y[0])).map(([name, list]) => albumRow(name, list));
+  };
+  const albumRow = (name, list) => el('div', { className: 'item' }, el('img', { src: list[0].cover, alt: '', loading: 'lazy' }),
+    el('div', { className: 'txt' }, el('b', { textContent: name }), el('small', { textContent: `Álbum · ${list.length} canciones` })),
+    btn('Ver', () => open(name, list.map(t => row(t)))), btn('Reproducir', () => playList(list.map(t => t.id))));
+  const artistRow = a => el('div', { className: 'item' }, el('img', { src: a.tracks[0].cover, alt: '', loading: 'lazy', style: 'border-radius:50%' }),
+    el('div', { className: 'txt' }, el('b', { textContent: a.name }), el('small', { textContent: `Artista · ${a.tracks.length} ${a.tracks.length === 1 ? 'canción' : 'canciones'}` })),
+    btn('Ver', () => artistPage(a.name)), btn('Reproducir', () => playList(a.tracks.map(t => t.id))));
+  /* Página de un artista: todas las canciones donde participa (como principal o invitado) */
+  function artistPage(name) {
+    const a = L().artistIndex().get(name.toLowerCase()); if (!a) return;
+    const list = [...a.tracks].sort(L().byTitle), ids = list.map(t => t.id), shuffled = () => [...ids].sort(() => Math.random() - .5);
+    open(a.name, el('div', { className: 'artHero' }, el('img', { src: list[0].cover, alt: '' }), el('div', {}, el('b', { textContent: a.name }), el('small', { textContent: `${list.length} ${list.length === 1 ? 'canción' : 'canciones'} en tu biblioteca` }))),
+      el('div', { className: 'row' }, btn('Reproducir', () => playList(ids), 'on'), btn('Aleatorio', () => { const l = shuffled(); S.set({ queue: l }); MV.engine.play(l[0]); close(); })),
+      el('div', { className: 'srows' }, list.map(t => srow(t, () => { S.set({ queue: ids }); MV.engine.play(t.id); }))));
+  }
+  const playlistsSorted = () => [...st.playlists].sort((x, y) => cmp(x.name, y.name));
+  /* Fila al estilo Spotify: portada, título, «Canción · artistas»; la que suena va resaltada */
+  function srow(t, tap, type = 'Canción') {
+    const r = el('button', { className: 'srow' + (t.id === st.currentId ? ' now' : ''), onclick: tap }, el('img', { src: t.cover, alt: '', loading: 'lazy' }),
+      el('span', { className: 'stx' }, el('b', { textContent: t.title }), el('small', { textContent: `${type} · ${names(t)}` })));
+    r.append(el('span', { className: 'sadd', title: 'Agregar a la cola', textContent: '+', onclick: e => { e.stopPropagation(); enqueue(t.id); } }));
+    return r;
+  }
   function pickFile(accept, done) { const f = $('#fileExtra'); f.value = ''; f.accept = accept; f.onchange = () => f.files[0] && done(f.files[0]); f.click(); }
 
   function newPlaylist(first) {
@@ -59,15 +82,15 @@
     const body = {
       'Mi música': () => {
         const list = el('div'), count = el('p', { className: 'note' });
-        let fill = () => { const f = input.value.trim().toLowerCase(), items = st.tracks.filter(t => !f || `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(f));
+        let fill = () => { const f = input.value.trim().toLowerCase(), items = st.tracks.filter(t => !f || `${t.title} ${names(t)} ${t.album}`.toLowerCase().includes(f));
           count.textContent = `${st.tracks.length} canciones en tu biblioteca` + (f ? ` · ${items.length} coinciden` : '');
           list.replaceChildren(...(items.length ? paged(items, t => libRow(t, () => library('Mi música', input.value))) : [note('Ninguna canción coincide.')])); };
         const input = el('input', { className: 'field', type: 'search', placeholder: 'Buscar canción o artista', value: q, oninput: fill });
-        const artists = [...new Set(st.tracks.map(t => t.artist))].filter(a => !/desconocido/i.test(a)).sort();
+        const artists = [...L().artistIndex().values()].map(a => a.name).sort(cmp);
         const chips = el('div', { className: 'row' }, artists.slice(0, 12).map(a => btn(a, () => { input.value = a; fill(); })));
         const playAll = (ids, shuffle) => { const l = shuffle ? [...ids].sort(() => Math.random() - .5) : ids; S.set({ queue: l }); MV.engine.play(l[0]); };
         const head = el('div', { className: 'row' });
-        const fill0 = fill; fill = () => { fill0(); const f = input.value.trim().toLowerCase(), hit = artists.find(a => f && a.toLowerCase() === f) || (f.length > 2 ? artists.find(a => a.toLowerCase().includes(f)) : null), ids = (hit ? st.tracks.filter(t => t.artist === hit) : st.tracks.filter(t => !f || `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(f))).map(t => t.id);
+        const fill0 = fill; fill = () => { fill0(); const f = input.value.trim().toLowerCase(), hit = artists.find(a => f && a.toLowerCase() === f) || (f.length > 2 ? artists.find(a => a.toLowerCase().includes(f)) : null), ids = (hit ? (L().artistIndex().get(hit.toLowerCase())?.tracks || []) : st.tracks.filter(t => !f || `${t.title} ${names(t)} ${t.album}`.toLowerCase().includes(f))).map(t => t.id);
           head.replaceChildren(...(ids.length ? [btn(hit ? `Reproducir todo de ${hit} (${ids.length})` : `Reproducir todo (${ids.length})`, () => playAll(ids), 'on'), btn('Aleatorio', () => playAll(ids, true))] : [])); };
         input.oninput = fill; fill();
         return [el('div', { className: 'row' }, btn('Buscar música nueva', () => { MV.library.load(); library(); }, 'on'),
@@ -75,25 +98,64 @@
           note('La música de tu teléfono aparece sola. El tachito la quita de MusicV sin borrar el archivo.'), chips, head, input, count, list];
       },
       Favoritos: () => rows(st.favorites, 'Toca el corazón del reproductor para guardar canciones aquí.'),
-      Playlists: () => [el('div', { className: 'row' }, btn('Nueva playlist', () => newPlaylist())), ...(st.playlists.length ? st.playlists.map(playlistRow) : [note('Aún no hay playlists.')])],
+      Playlists: () => [el('div', { className: 'row' }, btn('Nueva playlist', () => newPlaylist())), ...(st.playlists.length ? playlistsSorted().map(playlistRow) : [note('Aún no hay playlists.')])],
       Álbumes: () => group('album'), Artistas: () => group('artist'),
       Historial: () => rows(st.history, 'Sin reproducciones todavía.')
     }[tab]();
     open('Mi música', el('div', { className: 'row' }, tabs.map(n => btn(n, () => library(n), n === tab ? 'on' : ''))), body);
   }
 
+  /* Búsqueda estilo Spotify: recientes que se conservan, filtros y filas con portada */
   function search() {
-    const input = el('input', { className: 'field', type: 'search', placeholder: 'Canciones, artistas, álbumes o playlists' }), out = el('div');
-    input.oninput = () => {
-      const q = input.value.trim().toLowerCase(), has = s => s.toLowerCase().includes(q);
-      if (!q) return out.replaceChildren();
-      const hits = [...st.tracks.filter(t => has(t.title)).slice(0, 40).map(t => row(t)),
-        ...group('artist').filter(n => has(n.querySelector('b').textContent)),
-        ...group('album').filter(n => has(n.querySelector('b').textContent)),
-        ...st.playlists.filter(p => has(p.name)).map(playlistRow)];
-      out.replaceChildren(...(hits.length ? hits.slice(0, 60) : [note('Sin resultados en tu biblioteca.')]));
+    const input = el('input', { type: 'search', placeholder: '¿Qué quieres escuchar?', enterkeyhint: 'search', autocomplete: 'off' }), out = el('div', { className: 'sOut' });
+    const bar = el('div', { className: 'sBar glass' }, el('span', { className: 'sIco' }), input), chips = el('div', { className: 'chips' });
+    MV.icon(bar.firstChild, 'search');
+    const kinds = [['all', 'Todo'], ['track', 'Canciones'], ['artist', 'Artistas'], ['album', 'Álbumes'], ['playlist', 'Playlists']];
+    let kind = 'all';
+    const remember = e => S.set({ recent: [e, ...st.recent.filter(r => !(r.k === e.k && r.v === e.v))].slice(0, 20) });
+    const forget = e => { S.set({ recent: st.recent.filter(r => !(r.k === e.k && r.v === e.v)) }); draw(); };
+    const albumTracks = n => st.tracks.filter(t => t.album === n);
+    const open1 = (k, v) => {
+      remember({ k, v });
+      if (k === 'track') { const t = S.track(v); if (t) { S.set({ queue: st.queue.includes(v) ? st.queue : [...st.queue, v] }); MV.engine.play(v); draw(); } }
+      if (k === 'artist') artistPage(v);
+      if (k === 'album') { const l = albumTracks(v); open(v, l.map(t => row(t))); }
+      if (k === 'playlist') { const p = st.playlists.find(x => x.name === v); if (p) open(p.name, rows(p.ids.filter(S.track), 'Playlist vacía.')); }
     };
-    open('Buscar', input, out); input.focus();
+    const entry = (k, v, img, title, sub, round, rm) => {
+      const r = el('button', { className: 'srow' + (k === 'track' && v === st.currentId ? ' now' : ''), onclick: () => open1(k, v) },
+        el('img', { src: img || 'assets/nocover.svg', alt: '', loading: 'lazy', style: round ? 'border-radius:50%' : '' }),
+        el('span', { className: 'stx' }, el('b', { textContent: title }), el('small', { textContent: sub })));
+      if (rm) r.append(el('span', { className: 'sx', title: 'Quitar de recientes', textContent: '✕', onclick: e => { e.stopPropagation(); forget(rm); } }));
+      else if (k === 'track') r.append(el('span', { className: 'sadd', title: 'Agregar a la cola', textContent: '+', onclick: e => { e.stopPropagation(); enqueue(v); } }));
+      return r;
+    };
+    const fromRecent = r => {
+      if (r.k === 'track') { const t = S.track(r.v); return t && entry('track', t.id, t.cover, t.title, `Canción · ${names(t)}`, false, r); }
+      if (r.k === 'artist') { const a = L().artistIndex().get(r.v.toLowerCase()); return a && entry('artist', a.name, a.tracks[0].cover, a.name, 'Artista', true, r); }
+      if (r.k === 'album') { const l = albumTracks(r.v); return l.length && entry('album', r.v, l[0].cover, r.v, `Álbum · ${l[0].artist}`, false, r); }
+      const p = st.playlists.find(x => x.name === r.v); return p && entry('playlist', p.name, S.track(p.ids[0])?.cover, p.name, `Playlist · ${p.ids.length} canciones`, false, r);
+    };
+    function draw() {
+      const q = input.value.trim(), f = L().collator, has = s => { s = s.toLowerCase(); return q.toLowerCase().split(/\s+/).every(w => s.includes(w)); };
+      chips.replaceChildren(...(q ? kinds.map(([k, n]) => el('button', { className: 'chip' + (k === kind ? ' on' : ''), textContent: n, onclick: () => { kind = k; draw(); } })) : []));
+      if (!q) {
+        const rec = st.recent.map(fromRecent).filter(Boolean);
+        out.replaceChildren(...(rec.length ? [el('div', { className: 'sHead' }, el('h3', { textContent: 'Búsquedas recientes' }), el('button', { className: 'sClear', textContent: 'Borrar todo', onclick: () => { S.set({ recent: [] }); draw(); } })), ...rec]
+          : [el('p', { className: 'note', textContent: 'Aquí quedarán las canciones y artistas que busques.' })]));
+        return;
+      }
+      const parts = [], want = k => kind === 'all' || kind === k;
+      const artists = [...L().artistIndex().values()].filter(a => has(a.name)).sort((x, y) => f.compare(x.name, y.name));
+      if (want('track')) { const l = st.tracks.filter(t => has(`${t.title} ${names(t)} ${t.album}`)); l.slice(0, kind === 'all' ? 12 : 80).forEach(t => parts.push(entry('track', t.id, t.cover, t.title, `Canción · ${names(t)}`))); }
+      if (want('artist')) artists.slice(0, kind === 'all' ? 5 : 60).forEach(a => parts.push(entry('artist', a.name, a.tracks[0].cover, a.name, `Artista · ${a.tracks.length} ${a.tracks.length === 1 ? 'canción' : 'canciones'}`, true)));
+      if (want('album')) { const seen = new Set(); st.tracks.filter(t => has(t.album) && !seen.has(t.album) && seen.add(t.album)).slice(0, kind === 'all' ? 5 : 60).forEach(t => parts.push(entry('album', t.album, t.cover, t.album, `Álbum · ${t.artist}`))); }
+      if (want('playlist')) playlistsSorted().filter(p => has(p.name)).forEach(p => parts.push(entry('playlist', p.name, S.track(p.ids[0])?.cover, p.name, `Playlist · ${p.ids.length} canciones`)));
+      out.replaceChildren(...(parts.length ? parts : [el('p', { className: 'note', textContent: `Sin resultados para «${q}» en tu biblioteca.` })]));
+    }
+    input.oninput = draw;
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); });
+    open('Buscar', bar, chips, out); sheet.classList.add('search'); draw(); setTimeout(() => input.focus(), 80);
   }
   function explore() {
     const c = S.current(); if (!c) return;
@@ -101,7 +163,7 @@
     const unheard = st.tracks.filter(t => !st.history.includes(t.id)).slice(0, 4);
     open('Explorar', note(`Relacionado con «${c.title}» (mismo artista o álbum)`), related.length ? related.slice(0, 20).map(t => row(t)) : note('Nada relacionado todavía.'),
       note('Sin escuchar'), unheard.length ? unheard.map(t => row(t)) : note('Ya escuchaste todo.'), note('Álbumes'), group('album'), note('Artistas'), group('artist'),
-      st.playlists.length ? [note('Playlists'), ...st.playlists.map(playlistRow)] : null);
+      st.playlists.length ? [note('Playlists'), ...playlistsSorted().map(playlistRow)] : null);
   }
 
   function eq() {
@@ -140,7 +202,7 @@
     }))), name, bio, btn('Guardar perfil', () => { S.set({ profile: { ...st.profile, name: name.value.trim(), bio: bio.value.trim() } }); MV.toast('Perfil guardado'); }),
       note(`Playlists: ${st.playlists.length} · Favoritos: ${st.favorites.length} · Canciones en tu historial: ${st.history.length}`),
       el('div', { className: 'row' }, btn('Ver playlists', () => library('Playlists')), btn('Ver actividad', () => library('Historial')), btn('Ver favoritos', () => library('Favoritos'))),
-      el('div', { className: 'row' }, btn('Cerrar sesión', () => { MV.account.logout(); MV.toast('Sesión cerrada'); account(); })),
+      el('div', { className: 'row' }, btn('Cerrar sesión', () => { MV.account.logout(); close(); MV.gate.start(); })),
       note('Seguidores y seguidos necesitarán un servidor (fase posterior).'));
   }
 
@@ -185,8 +247,8 @@
       el('div', { className: 'row' }, fxToggle('Animaciones', 'anim', effects)));
   }
   const dj = () => MV.dj(open);
-  const info = () => open('Información', el('div', { className: 'row' }, el('img', { src: 'assets/logo.svg', width: 72, height: 72, alt: 'Logotipo MusicV' }), el('h2', { textContent: 'MusicV' })),
-    note('Versión 0.7.0 · Android.'), note('MusicV no usa internet. Reproduce la música de tu teléfono. Iconos propios.'));
+  const info = () => open('Información', el('div', { className: 'row' }, el('img', { src: 'assets/logo.png', width: 72, height: 72, alt: 'Logotipo MusicV' }), el('h2', { textContent: 'MusicV' })),
+    note('Versión 0.8.0 · Android.'), note('MusicV no usa internet. Reproduce la música de tu teléfono. Iconos propios.'));
   const quit = () => open('Cerrar', note('¿Cerrar MusicV?'), el('div', { className: 'row' }, btn('Cerrar la aplicación', () => {
     AndroidBridge.exit();
   }), btn('Cancelar', close)), note('Para cerrar sesión entra en Perfil.'));
@@ -213,13 +275,13 @@
       ['Agregar a playlist', () => st.playlists.length ? open('Agregar a playlist', st.playlists.map(p => el('div', { className: 'row' }, btn(p.name, () => {
         if (!p.ids.includes(t.id)) p.ids.push(t.id); S.set({ playlists: [...st.playlists] }); close(); MV.toast('Agregada a ' + p.name); }))), btn('Nueva playlist', () => newPlaylist(t.id))) : newPlaylist(t.id)],
       ...(st.queue.includes(t.id) ? [] : [['Agregar a la cola', () => enqueue(t.id)]]),
-      ['Ver álbum', () => of('album')], ['Ver artista', () => of('artist')], ['Ver información', details],
+      ['Ver álbum', () => of('album')], ['Ver artista', () => { const l = t.artists || [t.artist]; l.length === 1 ? artistPage(l[0]) : open('Artistas de esta canción', l.map(n => artistRow(L().artistIndex().get(n.toLowerCase())))); }], ['Ver información', details],
       ...(st.queue.length > 1 && st.queue.includes(t.id) ? [['Quitar de la cola', () => { const was = st.playing; MV.engine.next(); S.set({ queue: st.queue.filter(x => x !== t.id) }); if (!was) MV.engine.audio.pause(); }]] : [])
     ]);
   }
 
   MV.panels = {
-    sleepMenu, trackMenu, library, account, close,
+    sleepMenu, trackMenu, library, account, close, artistPage,
     init() {
       const acts = { add: () => { MV.library.load(); MV.toast('Biblioteca actualizada'); }, profile: account, search, explore, eq, lib: () => library(), look: appearance, dj, fx: effects, info, quit };
       const side = $('#side'), items = [['play', 'Mi música', 'lib'], ['refresh', 'Buscar música nueva', 'add'], ['target', 'Apariencia', 'look'], ['shuffle', 'DJ Music Mix', 'dj'], ['sliders', 'Efectos visuales', 'fx'], ['sliders', 'Ecualizador', 'eq'], ['search', 'Buscar', 'search'], 'hr', ['user', 'Perfil y cuenta', 'profile'], ['bubble', 'Información', 'info'], ['dots', 'Cerrar MusicV', 'quit']];

@@ -18,20 +18,21 @@
   }
 
 
-  function covers() {
-    const q = st.queue, c = Math.max(0, q.indexOf(st.currentId)), box = $('#lyCovers');
-    const ids = [0, 1, 2, 3, 4].map(i => q[(c + i) % q.length]).filter((x, i, a) => x && a.indexOf(x) === i);
-    box.replaceChildren(...ids.map((id, i) => {
-      const n = el('img', { className: 'lc' + (i ? '' : ' front'), src: S.track(id).cover, alt: '', title: S.track(id).title, onclick: () => i && MV.engine.play(id) });
-      n.style.transform = `translate(calc(${i * 46} * var(--u)), calc(${-i * 14} * var(--u))) scale(${1 - i * .075})`;
-      n.style.zIndex = 10 - i; n.style.opacity = 1 - i * .16; n.style.filter = `brightness(${1 - i * .13})`;
-      return n;
-    }));
+  /* Cabecera como Spotify: portada pequeña, título y artistas */
+  function head() {
+    const t = S.current(); if (!t) return;
+    $('#lyHead img').src = t.cover; $('#lyTitle').textContent = t.title; $('#lyArtist').textContent = (t.artists || [t.artist]).join(', ');
   }
+  const bar = () => {
+    const r = st.duration ? st.time / st.duration : 0, seek = $('#lySeek');
+    if (!seeking) { seek.value = r * 1000; seek.style.setProperty('--p', r * 100 + '%'); $('#lyCur').textContent = MV.time(st.time); }
+    $('#lyDur').textContent = MV.time(st.duration); MV.icon($('#lyPlay'), st.playing ? 'pause' : 'play');
+  };
+  let seeking = false;
 
   function render() {
     const t = S.current(); if (!t) return;
-    shownId = t.id; idx = -1; lines = parse(t); covers();
+    shownId = t.id; idx = -1; lines = parse(t); head(); bar();
     const box = $('#lyLines'); box.style.transition = 'none'; box.style.transform = 'translateY(0)';
     if (!lines.length && !t.lyrics && !t._looked) { box.replaceChildren(el('p', { className: 'none', textContent: 'Leyendo la letra del archivo…' })); MV.library.embeddedLyrics(t).then(() => { if (on && st.currentId === t.id) render(); }); return; }
     if (!lines.length) { box.replaceChildren(el('p', { className: 'none', textContent: 'Esta canción no trae letra. Usa «Cargar otra letra» para elegir un archivo .lrc (con tiempos) o .txt.' })); return; }
@@ -49,7 +50,7 @@
     idx = i;
     const body = $('#lyBody'), cur = lines[Math.max(0, i)].node;
     lines.forEach((l, k) => { l.node.classList.toggle('now', k === i); l.node.style.setProperty('--d', Math.min(5, Math.abs(k - i))); l.node.style.opacity = k === i ? 1 : Math.max(.3, 1 - Math.abs(k - i) * .17); });
-    $('#lyLines').style.transform = `translateY(${Math.round(body.clientHeight * .38 - (cur.offsetTop + cur.offsetHeight / 2))}px)`;
+    $('#lyLines').style.transform = `translateY(${Math.round(body.clientHeight * .3 - (cur.offsetTop + cur.offsetHeight / 2))}px)`;
   }
   function tick() { if (!on) return; if (shownId !== st.currentId) render(); else follow(); raf = requestAnimationFrame(tick); }
 
@@ -75,7 +76,10 @@
       $('#lyClose').onclick = () => MV.lyrics.close();
       $('#lyLoad').onclick = () => MV.lyrics.load();
       addEventListener('keydown', e => { if (e.key === 'Escape' && on && $('#overlay').hidden) MV.lyrics.close(); });
-      S.on((s, c) => { if (on && ('queue' in c)) covers(); });
+      $('#lyPrev').onclick = () => MV.engine.prev(); $('#lyNext').onclick = () => MV.engine.next(); $('#lyPlay').onclick = () => MV.engine.toggle();
+      $('#lySeek').oninput = e => { seeking = true; const r = e.target.value / 1000; e.target.style.setProperty('--p', r * 100 + '%'); $('#lyCur').textContent = MV.time(r * st.duration); };
+      $('#lySeek').onchange = e => { seeking = false; MV.engine.seek(e.target.value / 1000 * st.duration); };
+      S.on((s, c) => { if (on && ('time' in c || 'duration' in c || 'playing' in c)) bar(); });
     }
   };
 })();
