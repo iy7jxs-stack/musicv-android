@@ -248,7 +248,7 @@
   }
   const dj = () => MV.dj(open);
   const info = () => open('Información', el('div', { className: 'row' }, el('img', { src: 'assets/logo.png', width: 72, height: 72, alt: 'Logotipo MusicV' }), el('h2', { textContent: 'MusicV' })),
-    note('Versión 0.8.0 · Android.'), note('MusicV no usa internet. Reproduce la música de tu teléfono. Iconos propios.'));
+    note('Versión 0.8.1 · Android.'), note('MusicV no usa internet. Reproduce la música de tu teléfono. Iconos propios.'));
   const quit = () => open('Cerrar', note('¿Cerrar MusicV?'), el('div', { className: 'row' }, btn('Cerrar la aplicación', () => {
     AndroidBridge.exit();
   }), btn('Cancelar', close)), note('Para cerrar sesión entra en Perfil.'));

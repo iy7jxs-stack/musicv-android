@@ -100,8 +100,9 @@
 <section id="lyricStage" hidden aria-label="Letra">
   <div id="lyTop"><button id="lyClose" class="lyBtn" title="Cerrar letra" data-icon="chev"></button>
     <div id="lyHead"><img alt=""><div><b id="lyTitle"></b><small id="lyArtist"></small></div></div>
+    <button id="lyMode" class="lyBtn" title="Letra grande (palabra por palabra)"><b>Aa</b></button>
     <button id="lyLoad" class="lyBtn" title="Cargar otra letra (.lrc o .txt)" data-icon="dots"></button></div>
-  <div id="lyBody"><div id="lyLines"></div></div>
+  <div id="lyBody"><div id="lyLines"></div><div id="lyKin" aria-live="polite"></div></div>
   <div id="lyBar" class="glass">
     <div id="lySeekRow"><span id="lyCur">0:00</span><input type="range" id="lySeek" min="0" max="1000" value="0" aria-label="Progreso"><span id="lyDur">0:00</span></div>
     <div id="lyCtl"><button id="lyPrev" title="Anterior" data-icon="prev"></button><button id="lyPlay" title="Reproducir o pausar" data-icon="play"></button><button id="lyNext" title="Siguiente" data-icon="next"></button></div>

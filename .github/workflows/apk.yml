@@ -62,5 +62,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v0.8.0-${{ github.run_number }}" MusicV.apk --title "MusicV 0.8.0 (${{ github.run_number }})" \
+          gh release create "v0.8.1-${{ github.run_number }}" MusicV.apk --title "MusicV 0.8.1 (${{ github.run_number }})" \
             --notes "APK de prueba para Android 8 o superior. No usa internet." --latest

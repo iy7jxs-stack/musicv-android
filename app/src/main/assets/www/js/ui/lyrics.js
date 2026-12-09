@@ -42,6 +42,14 @@
   }
 
   /* Línea actual según el reloj real del audio; las demás se apagan y desenfocan con la distancia */
+  /* Letra cinética: la línea actual en grande, palabra por palabra, con brillo del color de la portada */
+  function kinetic(i) {
+    const box = $('#lyKin'); if (!box) return;
+    const text = i < 0 ? '' : (lines[i].node.textContent || '').trim();
+    const words = text.split(/\s+/).filter(Boolean);
+    box.replaceChildren(...words.map((w, k) => el('span', { textContent: w, style: `--i:${k}` })));
+    box.dataset.n = words.length > 7 ? 'long' : words.length > 4 ? 'mid' : 'short';
+  }
   function follow(force) {
     if (!lines.length) return;
     const now = MV.engine.audio.currentTime + .15;
@@ -49,6 +57,7 @@
     if (i === idx && !force) return;
     idx = i;
     const body = $('#lyBody'), cur = lines[Math.max(0, i)].node;
+    if (st.lyKin) kinetic(i);
     lines.forEach((l, k) => { l.node.classList.toggle('now', k === i); l.node.style.setProperty('--d', Math.min(5, Math.abs(k - i))); l.node.style.opacity = k === i ? 1 : Math.max(.3, 1 - Math.abs(k - i) * .17); });
     $('#lyLines').style.transform = `translateY(${Math.round(body.clientHeight * .3 - (cur.offsetTop + cur.offsetHeight / 2))}px)`;
   }
@@ -76,6 +85,8 @@
       $('#lyClose').onclick = () => MV.lyrics.close();
       $('#lyLoad').onclick = () => MV.lyrics.load();
       addEventListener('keydown', e => { if (e.key === 'Escape' && on && $('#overlay').hidden) MV.lyrics.close(); });
+      const mode = () => { $('#lyricStage').classList.toggle('kin', !!st.lyKin); $('#lyMode').classList.toggle('on', !!st.lyKin); if (st.lyKin) kinetic(idx); };
+      $('#lyMode').onclick = () => { S.set({ lyKin: !st.lyKin }); mode(); }; mode();
       $('#lyPrev').onclick = () => MV.engine.prev(); $('#lyNext').onclick = () => MV.engine.next(); $('#lyPlay').onclick = () => MV.engine.toggle();
       $('#lySeek').oninput = e => { seeking = true; const r = e.target.value / 1000; e.target.style.setProperty('--p', r * 100 + '%'); $('#lyCur').textContent = MV.time(r * st.duration); };
       $('#lySeek').onchange = e => { seeking = false; MV.engine.seek(e.target.value / 1000 * st.duration); };

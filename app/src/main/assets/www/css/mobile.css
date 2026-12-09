@@ -269,3 +269,19 @@ body.lite .gLogo{box-shadow:none}
 .card.glass{border-color:rgba(255,255,255,.34)}
 body.lite .glass::after{display:none}
 body.lite .glass{border-color:rgba(255,255,255,.3)}
+
+/* Letra cinética + resplandor de neón con el color de la portada */
+#lyMode b{font-size:15px;letter-spacing:-.5px}#lyMode.on{background:#fff;color:#000}
+#lyKin{display:none}
+#lyricStage.kin #lyLines{visibility:hidden}
+#lyricStage.kin #lyKin{position:absolute;inset:0;display:flex;flex-wrap:wrap;gap:.04em .28em;align-content:center;justify-content:center;text-align:center;padding:0 4px;
+  font-weight:900;line-height:1.02;letter-spacing:-.02em;font-size:clamp(40px,13.5vw,66px);text-transform:lowercase;pointer-events:none}
+#lyKin[data-n=mid]{font-size:clamp(34px,11vw,54px)}#lyKin[data-n=long]{font-size:clamp(28px,8.8vw,44px)}
+#lyKin span{opacity:0;color:#fff;text-shadow:0 0 22px rgba(255,255,255,.55),0 0 56px rgba(var(--amb),.75);
+  animation:kinIn .42s cubic-bezier(.2,.9,.25,1.2) forwards;animation-delay:calc(var(--i)*65ms)}
+@keyframes kinIn{from{opacity:0;transform:translateY(.35em) scale(.55);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+#lyricStage::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 85% 100% at 50% 100%,rgba(var(--amb),.55),rgba(var(--amb),.12) 55%,transparent 75%)}
+#lyBody,#lyTop,#lyBar{z-index:1}
+body:not(.nomusic):not(.gated)::before{content:"";position:fixed;left:0;right:0;bottom:0;height:22%;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 90% 100% at 50% 100%,rgba(var(--amb),.32),transparent 70%)}
